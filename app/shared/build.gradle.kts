@@ -40,6 +40,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
+            implementation("com.google.android.gms:play-services-wearable:19.0.0")
         }
         commonMain.dependencies {
             api(project(":core"))
