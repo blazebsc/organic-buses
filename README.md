@@ -115,6 +115,21 @@ Requires macOS with Xcode (Kotlin/Native iOS targets cannot build on Linux). See
 [app/iosApp/README.md](app/iosApp/README.md) for the XcodeGen setup, linker flags and current
 iOS wiring gaps (location updates and `NSUserDefaults` persistence).
 
+### Unsigned IPA for sideloading / jailbreak
+
+No App Store distribution is planned. Build an unsigned device `.ipa` for sideloaders (AltStore,
+Sideloadly, etc. re-sign it) and jailbroken/TrollStore users:
+
+```sh
+scripts/build-ipa.sh
+# → dist/OrganicBuses-unsigned.ipa
+```
+
+The script uses Release/iphoneos with code signing disabled, embeds the app extensions and zips
+`Payload/OrganicBuses.app`. On Linux it uses `x86sim tool xcodebuild` when `xcodebuild` is absent.
+Sideloading tools may need to re-sign the embedded widget extension and grant the App Group
+entitlement (`group.eu.org.blake7.organicbuses`) for the home widget snapshot.
+
 ## Optional live proxy
 
 The app works without it. The public Worker at `https://organicbuses.blake7.eu.org` serves the keyless live feeds for Bay of Plenty, Waikato, Hawke's Bay, Taranaki, Nelson, Dunedin and Queenstown. Auckland, Wellington and Christchurch live buses use free agency API keys held as Worker secrets, enabled with "Live vehicle proxy" in the region picker. To run your own Worker, deploy `live-proxy/` and add the keys as secrets. See [live-proxy/README.md](live-proxy/README.md).
