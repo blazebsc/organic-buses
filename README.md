@@ -10,7 +10,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list and next departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
-- Worldwide region catalog generated from Mobility Database (about 1,400 regions in 75 countries, 145 with keyless live vehicles), searchable from the region picker. Static timetables and live feeds are loaded on demand.
+- Worldwide region catalog generated from Mobility Database (about 1,400 regions in 75 countries, 145 with keyless live vehicles). The region picker browses by country then region, with global city/region/country search. Static timetables and live feeds are loaded on demand.
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT

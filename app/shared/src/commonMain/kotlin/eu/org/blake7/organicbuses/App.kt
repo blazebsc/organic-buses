@@ -1061,82 +1061,117 @@ private fun RegionPickerOverlay(
     onPick: (TransitRegion) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedCountry by remember { mutableStateOf<String?>(null) }
     val q = query.trim().lowercase()
-    val visibleRegions = remember(regions, q) {
-        if (q.isEmpty()) regions
-        else regions.filter { r ->
-            r.name.lowercase().contains(q) || r.provider.lowercase().contains(q) ||
-                r.country.lowercase().contains(q) || r.shortName.lowercase().contains(q)
+    val searching = q.isNotEmpty()
+
+    val countryRows = remember(regions, proxyEnabled) {
+        regions.groupBy { it.country.ifBlank { "Other" } }
+            .map { (country, list) ->
+                Triple(
+                    country,
+                    list.size,
+                    list.count { it.live || (proxyRegionKey(it.id) != null && proxyEnabled) },
+                )
+            }
+            .sortedWith(compareBy({ it.first != "New Zealand" }, { it.first.lowercase() }))
+    }
+    val regionRows = remember(regions, selectedCountry, q) {
+        when {
+            q.isNotEmpty() -> regions.filter { r ->
+                r.name.lowercase().contains(q) || r.provider.lowercase().contains(q) ||
+                    r.country.lowercase().contains(q) || r.shortName.lowercase().contains(q)
+            }
+            selectedCountry != null -> regions.filter { it.country.ifBlank { "Other" } == selectedCountry }
+            else -> emptyList()
         }
     }
+
+    BackHandler(enabled = query.isNotEmpty() || selectedCountry != null) {
+        if (query.isNotEmpty()) query = "" else selectedCountry = null
+    }
+
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onClose) {
+                IconButton(onClick = {
+                    if (query.isNotEmpty()) query = "" else if (selectedCountry != null) selectedCountry = null else onClose()
+                }) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
-                Text("Choose region", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    when {
+                        searching -> "Search regions"
+                        selectedCountry != null -> selectedCountry ?: "Choose region"
+                        else -> "Choose region"
+                    },
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                )
             }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text("Use my location", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (hasLocation) "Nearby stops and map follow your position"
-                        else "Location unavailable, using city centre",
-                        color = Color(0xFF7A8A99),
-                        fontSize = 12.sp,
+            if (!searching && selectedCountry == null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Use my location", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (hasLocation) "Nearby stops and map follow your position"
+                            else "Location unavailable, using city centre",
+                            color = Color(0xFF7A8A99),
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Switch(
+                        checked = useLocation,
+                        onCheckedChange = onUseLocationChange,
+                        colors = appSwitchColors(),
                     )
                 }
-                Switch(
-                    checked = useLocation,
-                    onCheckedChange = onUseLocationChange,
-                    colors = appSwitchColors(),
-                )
-            }
-            Rule()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text("Live vehicle proxy (optional)", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
-                        color = Color(0xFF7A8A99),
-                        fontSize = 12.sp,
+                Rule()
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Live vehicle proxy (optional)", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
+                            color = Color(0xFF7A8A99),
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Switch(
+                        checked = proxyEnabled,
+                        onCheckedChange = onProxyEnabledChange,
+                        colors = appSwitchColors(),
                     )
                 }
-                Switch(
-                    checked = proxyEnabled,
-                    onCheckedChange = onProxyEnabledChange,
-                    colors = appSwitchColors(),
-                )
+                if (proxyEnabled) {
+                    OutlinedTextField(
+                        value = proxyUrl,
+                        onValueChange = onProxyUrlChange,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        singleLine = true,
+                        placeholder = { Text("https://your-worker.workers.dev", color = Color(0xFF8FA0AE)) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = AppGreen,
+                            unfocusedBorderColor = Color(0xFF2A3540),
+                            cursorColor = AppGreen,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                        ),
+                    )
+                }
+                Rule()
             }
-            if (proxyEnabled) {
-                OutlinedTextField(
-                    value = proxyUrl,
-                    onValueChange = onProxyUrlChange,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    singleLine = true,
-                    placeholder = { Text("https://your-worker.workers.dev", color = Color(0xFF8FA0AE)) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = AppGreen,
-                        unfocusedBorderColor = Color(0xFF2A3540),
-                        cursorColor = AppGreen,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                    ),
-                )
-            }
-            Rule()
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -1162,52 +1197,99 @@ private fun RegionPickerOverlay(
                 ),
             )
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                if (visibleRegions.isEmpty()) {
-                    item {
-                        Text(
-                            "No regions match \"$query\"",
-                            color = Muted,
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                        )
-                    }
-                }
-                items(visibleRegions, key = { it.id }) { r ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onPick(r) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                r.name,
-                                color = Color.White,
-                                fontWeight = if (r.id == currentId) FontWeight.Bold else FontWeight.Normal,
-                            )
-                            val proxyCapable = proxyRegionKey(r.id) != null
-                            val liveNow = r.live || (proxyCapable && proxyEnabled)
-                            val status = when {
-                                r.live -> "Live buses · timetables"
-                                proxyCapable && proxyEnabled -> "Live buses via proxy · timetables"
-                                proxyCapable -> "Live proxy available · timetables"
-                                else -> "Timetables only"
+                when {
+                    searching -> {
+                        if (regionRows.isEmpty()) {
+                            item {
+                                Text(
+                                    "No regions match \"$query\"",
+                                    color = Muted,
+                                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                )
                             }
-                            Text(
-                                status,
-                                color = when {
-                                    liveNow -> Color(0xFF35C46B)
-                                    proxyCapable -> Color(0xFFE0A85C)
-                                    else -> Color(0xFF7A8A99)
-                                },
-                                fontSize = 12.sp,
-                            )
                         }
-                        if (r.id == currentId) Text("✓", color = Color(0xFF35C46B), fontSize = 18.sp)
+                        items(regionRows, key = { it.id }) { r ->
+                            RegionPickerRow(r, currentId, proxyEnabled) { onPick(r) }
+                        }
                     }
-                    Rule()
+                    selectedCountry == null -> {
+                        items(countryRows, key = { it.first }) { row ->
+                            val country = row.first
+                            val count = row.second
+                            val liveCount = row.third
+                            Row(
+                                Modifier.fillMaxWidth().clickable { selectedCountry = country }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(country, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text(
+                                        "$count region${if (count == 1) "" else "s"}" +
+                                            (if (liveCount > 0) " · $liveCount live" else ""),
+                                        color = if (liveCount > 0) Color(0xFF35C46B) else Muted,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text("›", color = Muted, fontSize = 22.sp)
+                            }
+                            Rule()
+                        }
+                    }
+                    else -> {
+                        if (regionRows.isEmpty()) {
+                            item {
+                                Text("No regions in this country", color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
+                            }
+                        }
+                        items(regionRows, key = { it.id }) { r ->
+                            RegionPickerRow(r, currentId, proxyEnabled) { onPick(r) }
+                        }
+                    }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
+}
+
+@Composable
+private fun RegionPickerRow(
+    r: TransitRegion,
+    currentId: String,
+    proxyEnabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                r.name,
+                color = Color.White,
+                fontWeight = if (r.id == currentId) FontWeight.Bold else FontWeight.Normal,
+            )
+            val proxyCapable = proxyRegionKey(r.id) != null
+            val liveNow = r.live || (proxyCapable && proxyEnabled)
+            val status = when {
+                r.live -> "Live buses · timetables"
+                proxyCapable && proxyEnabled -> "Live buses via proxy · timetables"
+                proxyCapable -> "Live proxy available · timetables"
+                else -> "Timetables only"
+            }
+            Text(
+                status,
+                color = when {
+                    liveNow -> Color(0xFF35C46B)
+                    proxyCapable -> Color(0xFFE0A85C)
+                    else -> Color(0xFF7A8A99)
+                },
+                fontSize = 12.sp,
+            )
+        }
+        if (r.id == currentId) Text("✓", color = Color(0xFF35C46B), fontSize = 18.sp)
+    }
+    Rule()
 }
 
 @Composable

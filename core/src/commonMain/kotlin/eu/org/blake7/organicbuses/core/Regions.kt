@@ -82,7 +82,7 @@ object NzRegions {
         TransitRegion("newzealand-gisborne", "Gisborne", "Gisborne", "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/gisborne.zip", true, -38.6623, 178.0176),
         TransitRegion("newzealand-marlborough", "Marlborough", "Marlborough", "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/marlborough.zip", false, -41.5134, 173.9546),
         TransitRegion("newzealand-southland", "Invercargill · Southland", "Southland", "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/invercargill.zip", true, -46.4132, 168.3538),
-    )
+    ).map { it.copy(country = "New Zealand") }
 
     suspend fun load(client: HttpClient = HttpClient()): List<TransitRegion> {
         return try {
