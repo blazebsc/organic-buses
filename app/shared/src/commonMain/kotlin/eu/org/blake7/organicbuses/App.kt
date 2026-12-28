@@ -93,11 +93,14 @@ import eu.org.blake7.organicbuses.core.TransitousApi
 import eu.org.blake7.organicbuses.core.Trip
 import eu.org.blake7.organicbuses.core.Vehicle
 import eu.org.blake7.organicbuses.core.departuresByStop
+import eu.org.blake7.organicbuses.core.filterToOtagoNetwork
 import eu.org.blake7.organicbuses.core.formatTimeOfDay
 import eu.org.blake7.organicbuses.core.haversineMeters
+import eu.org.blake7.organicbuses.core.isOtagoCity
 import eu.org.blake7.organicbuses.core.nearbyRouteRows
 import eu.org.blake7.organicbuses.core.planJourneys
 import eu.org.blake7.organicbuses.core.proxyRegionKey
+import eu.org.blake7.organicbuses.core.publicLiveRegionKey
 import eu.org.blake7.organicbuses.core.stopIds
 import eu.org.blake7.organicbuses.core.stopsNear
 import eu.org.blake7.organicbuses.core.timeToSeconds
@@ -263,9 +266,10 @@ fun App(
         val horizons = remember { HorizonsApi() }
         val gtfsLoader = remember { GtfsLoader() }
         val transitous = remember { TransitousApi() }
+        val migratedInitialRegion = if (initialRegionId == "newzealand-otago") null else initialRegionId
         var regions by remember { mutableStateOf(NzRegions.builtin) }
-        var regionId by remember { mutableStateOf(initialRegionId ?: NzRegions.HORIZONS_ID) }
-        var regionAutoPicked by remember { mutableStateOf(initialRegionId != null) }
+        var regionId by remember { mutableStateOf(migratedInitialRegion ?: NzRegions.HORIZONS_ID) }
+        var regionAutoPicked by remember { mutableStateOf(migratedInitialRegion != null) }
         var regionPickerOpen by remember { mutableStateOf(false) }
         var useLocation by remember { mutableStateOf(true) }
         var trItineraries by remember { mutableStateOf<List<TrItinerary>>(emptyList()) }
@@ -326,6 +330,7 @@ fun App(
                 val nearest = NzRegions.nearest(user.lat, user.lon, regions)
                 if (nearest != null && nearest.id != regionId) {
                     regionId = nearest.id
+                    onRegionChanged(nearest.id)
                 }
             }
         }
@@ -356,7 +361,11 @@ fun App(
                 }.onFailure { error = it.message ?: "Could not reach horizons.dynamis.live" }
             } else {
                 runCatching {
-                    val data = gtfsLoader.load(region.source, cacheDir = cacheDir, cacheKey = region.id)
+                    val cacheKey = if (isOtagoCity(region.id)) "newzealand-otago-feed" else region.id
+                    val loaded = gtfsLoader.load(region.source, cacheDir = cacheDir, cacheKey = cacheKey)
+                    val data = if (region.id == NzRegions.DUNEDIN_ID) loaded.filterToOtagoNetwork(queenstown = false)
+                        else if (region.id == NzRegions.QUEENSTOWN_ID) loaded.filterToOtagoNetwork(queenstown = true)
+                        else loaded
                     shapeCache.putAll(data.shapes)
                     stops = data.stops
                     trips = data.trips
@@ -393,23 +402,27 @@ fun App(
 
         LaunchedEffect(regionId, routes.size, proxyEnabled, proxyUrl) {
             if (routes.isEmpty()) return@LaunchedEffect
+            val publicKey = publicLiveRegionKey(regionId)
             val proxyKey = proxyRegionKey(regionId)
             val useProxy = regionId != NzRegions.HORIZONS_ID && proxyEnabled && proxyKey != null && proxyUrl.isNotBlank()
-            if (regionId != NzRegions.HORIZONS_ID && !useProxy) {
+            if (regionId != NzRegions.HORIZONS_ID && publicKey == null && !useProxy) {
                 vehicles = emptyList()
                 return@LaunchedEffect
             }
             val proxyApi = if (useProxy) LiveProxyApi(proxyUrl.trim()) else null
+            val publicApi = if (publicKey != null) {
+                LiveProxyApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
+            } else null
             while (true) {
                 runCatching {
-                    if (regionId == NzRegions.HORIZONS_ID) {
-                        coroutineScope {
+                    when {
+                        regionId == NzRegions.HORIZONS_ID -> coroutineScope {
                             routes.map { r ->
                                 async { runCatching { horizons.vehicles(r.id) }.getOrDefault(emptyList()) }
                             }.awaitAll().flatten()
                         }
-                    } else {
-                        proxyApi!!.vehicles(proxyKey!!)
+                        publicKey != null -> publicApi!!.vehicles(publicKey)
+                        else -> proxyApi!!.vehicles(proxyKey!!)
                     }
                 }.onSuccess { vehicles = it }
                 delay(15_000)
@@ -478,17 +491,35 @@ fun App(
             }
             ids
         }
-        val activeVehicles = remember(vehicles, nowSecs) { vehicles.filter { isActiveVehicle(it) } }
+        val routesByShortName = remember(routes) { routes.groupBy { it.shortName }.mapValues { it.value.first() } }
+        val otagoCity = isOtagoCity(regionId)
+        val vehiclesInRegion = remember(vehicles, regionBounds, otagoCity) {
+            val bounds = regionBounds
+            if (otagoCity && bounds != null) {
+                vehicles.filter { insideBounds(it.location.lat, it.location.lon, bounds) }
+            } else vehicles
+        }
+        val normalizedVehicles = remember(vehiclesInRegion, routesById, tripsById, routesByShortName) {
+            vehiclesInRegion.map { v ->
+                if (v.routeId in routesById) v
+                else {
+                    val resolved = tripsById[v.tripId]?.routeId?.takeIf { it in routesById }
+                        ?: v.routeId.takeIf { it.isNotBlank() }?.let { routesByShortName[it]?.id }
+                    if (resolved != null && resolved != v.routeId) v.copy(routeId = resolved) else v
+                }
+            }
+        }
+        val activeVehicles = remember(normalizedVehicles, nowSecs) { normalizedVehicles.filter { isActiveVehicle(it) } }
         val departures = remember(trips, routesById, activeVehicles, nowSecs, watchedStopIds) {
             departuresByStop(trips, routesById, activeVehicles, nowSecs, stopFilter = watchedStopIds)
         }
         val nearbyRows = remember(nearby, departures) { nearbyRouteRows(nearby, departures) }
         val stopDeps: List<DepartureOption> = selectedStopId?.let { departures[it] }.orEmpty()
 
-        val journeys: List<Journey> = remember(destinationStopId, trips, routes, vehicles, nowSecs, nearby) {
+        val journeys: List<Journey> = remember(destinationStopId, trips, routes, normalizedVehicles, nowSecs, nearby) {
             val dest = destinationStopId
             if (dest == null) emptyList()
-            else planJourneys(nearby.take(4).map { it.stop.id }, dest, trips, routesById, vehicles, nowSecs)
+            else planJourneys(nearby.take(4).map { it.stop.id }, dest, trips, routesById, normalizedVehicles, nowSecs)
         }
 
         LaunchedEffect(destinationStopId, regionId, reference.lat, reference.lon) {
@@ -523,6 +554,10 @@ fun App(
                 }
             }
         }
+
+        val liveAvailable = regionId == NzRegions.HORIZONS_ID ||
+            publicLiveRegionKey(regionId) != null ||
+            (proxyRegionKey(regionId) != null && proxyEnabled)
 
         val activeRouteIds = remember(nearbyRows) { nearbyRows.map { it.route.id }.toSet() }
         val liveRouteIds = remember(activeVehicles) { activeVehicles.map { it.routeId }.toSet() }
@@ -916,7 +951,7 @@ fun App(
                     error = error,
                     referenceLabel = referenceLabel,
                     nearbyDists = nearbyDists,
-                    scheduledOnly = regionId != NzRegions.HORIZONS_ID && activeVehicles.isEmpty(),
+                    scheduledOnly = !liveAvailable,
                     onToggleFavorite = { id ->
                         favorites = if (id in favorites) favorites - id else favorites + id
                         onFavoritesChanged(favorites)

@@ -10,10 +10,10 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list and next departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
-- Ten NZ regions with timetables parsed on the device from GTFS, cached for offline reuse
-- Horizons (Palmerston North, Whanganui, Horowhenua) live vehicles via the public Dynamis API
+- Eleven NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Hamilton/Waikato, Hawke's Bay, Manawatū-Whanganui, Nelson, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
+- Live buses in Auckland, Christchurch, Dunedin, Hamilton, Hawke's Bay, Manawatū-Whanganui, Nelson, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT
-- Optional Cloudflare Worker proxy for live vehicle dots in Auckland, Wellington and Christchurch
+- Optional Cloudflare Worker proxy for keyed live feeds in Auckland, Wellington and Christchurch
 - Optional Organic Maps engine screen
 
 ## Data sources
@@ -22,6 +22,10 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Static timetables: each council or operator GTFS feed
 - Horizons live data: `horizons.dynamis.live/api`
 - Horizons static route stop lists (for nearby inactive lines): `goconnect.org.nz` GTFS zip
+- Waikato and Nelson live data: Ride Guide (Radiola) realtime WebSocket, proxied by the Worker
+- Bay of Plenty and Taranaki live data: public Baybus and Te Pahi GTFS-RT JSON endpoints
+- Dunedin and Queenstown (Otago) live data: Orbus Mattersoft realtime WebSocket
+- Hawke's Bay live data: Ride Guide realtime WebSocket
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
 
@@ -54,7 +58,7 @@ If your checkout is elsewhere, set `ORGANIC_MAPS_SDK_REPO` or pass `-PorganicMap
 
 ## Optional live proxy
 
-The app works without it. To show live bus dots in Auckland, Wellington and Christchurch, deploy the Worker in `live-proxy/` and add free API keys as Worker secrets. Then open the region picker in the app and turn on "Live vehicle proxy". See [live-proxy/README.md](live-proxy/README.md).
+The app works without it. The public Worker at `https://organicbuses.blake7.eu.org` serves the keyless live feeds for Bay of Plenty, Waikato, Hawke's Bay, Taranaki, Nelson, Dunedin and Queenstown. Auckland, Wellington and Christchurch live buses use free agency API keys held as Worker secrets, enabled with "Live vehicle proxy" in the region picker. To run your own Worker, deploy `live-proxy/` and add the keys as secrets. See [live-proxy/README.md](live-proxy/README.md).
 
 ## Licence
 

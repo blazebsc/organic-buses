@@ -39,18 +39,22 @@ const val HORIZONS_STATIC_GTFS_URL = "https://www.goconnect.org.nz/media/vpifjqg
 
 object NzRegions {
     const val HORIZONS_ID = "newzealand-horizons"
+    const val DUNEDIN_ID = "newzealand-dunedin"
+    const val QUEENSTOWN_ID = "newzealand-queenstown"
+    const val OTAGO_SOURCE = "https://www.orc.govt.nz/transit/google_transit.zip"
 
     val builtin: List<TransitRegion> = listOf(
         TransitRegion(HORIZONS_ID, "Manawatū-Whanganui", "Manawatū-Whanganui", "https://horizons.dynamis.live/api", true, -40.356, 175.611),
         TransitRegion("newzealand-auckland-transport", "Auckland", "Auckland", "https://gtfs.at.govt.nz/gtfs.zip", false, -36.8485, 174.7633),
         TransitRegion("newzealand-wellington-metlink", "Wellington", "Wellington", "https://static.opendata.metlink.org.nz/v1/gtfs/full.zip", false, -41.2865, 174.7762),
-        TransitRegion("newzealand-canterbury", "Canterbury", "Canterbury", "https://organicbuses.blake7.eu.org/static/canterbury.zip", false, -43.5321, 172.6362),
-        TransitRegion("newzealand-baybus", "Bay of Plenty", "Bay of Plenty", "https://data.trilliumtransit.com/gtfs/boprc-nz/boprc-nz.zip", false, -37.6878, 176.1651),
-        TransitRegion("newzealand-busit", "Waikato", "Waikato", "https://wrcscheduledata.blob.core.windows.net/wrcgtfs/busit-nz-public.zip", false, -37.7870, 175.2793),
-        TransitRegion("newzealand-otago", "Otago", "Otago", "https://www.orc.govt.nz/transit/google_transit.zip", false, -45.8788, 170.5028),
-        TransitRegion("newzealand-gobay", "Hawke's Bay", "Hawke's Bay", "https://data.trilliumtransit.com/gtfs/hbrc-nz/hbrc-nz.zip", false, -39.4928, 176.9120),
-        TransitRegion("newzealand-taranaki", "Taranaki", "Taranaki", "https://data.trilliumtransit.com/gtfs/trc-nz/trc-nz.zip", false, -39.0556, 174.0752),
-        TransitRegion("newzealand-nelson", "Nelson", "Nelson", "https://data.trilliumtransit.com/gtfs/nsn-nz/nsn-nz.zip", false, -41.2706, 173.2840),
+        TransitRegion("newzealand-canterbury", "Christchurch · Canterbury", "Canterbury", "https://organicbuses.blake7.eu.org/static/canterbury.zip", false, -43.5321, 172.6362),
+        TransitRegion("newzealand-baybus", "Tauranga · Bay of Plenty", "Bay of Plenty", "https://au-gtfs.remix.com/boprc-nz-public.zip", true, -37.6878, 176.1651),
+        TransitRegion("newzealand-busit", "Hamilton · Waikato", "Waikato", "https://wrcscheduledata.blob.core.windows.net/wrcgtfs/busit-nz-public.zip", true, -37.7870, 175.2793),
+        TransitRegion("newzealand-gobay", "Hawke's Bay", "Hawke's Bay", "https://data.trilliumtransit.com/gtfs/hbrc-nz/hbrc-nz.zip", true, -39.4928, 176.9120),
+        TransitRegion("newzealand-taranaki", "Taranaki", "Taranaki", "https://data.trilliumtransit.com/gtfs/trc-nz/trc-nz.zip", true, -39.0556, 174.0752),
+        TransitRegion("newzealand-nelson", "Nelson", "Nelson", "https://data.trilliumtransit.com/gtfs/nsn-nz/nsn-nz.zip", true, -41.2706, 173.2840),
+        TransitRegion(DUNEDIN_ID, "Dunedin", "Dunedin", OTAGO_SOURCE, true, -45.8788, 170.5028),
+        TransitRegion(QUEENSTOWN_ID, "Queenstown", "Queenstown", OTAGO_SOURCE, true, -45.0312, 168.6626),
     )
 
     suspend fun load(client: HttpClient = HttpClient()): List<TransitRegion> {
@@ -61,7 +65,7 @@ object NzRegions {
                 .filter { it.region.startsWith("newzealand-") }
                 .associateBy { it.region }
             val extras = byId.keys
-                .filter { id -> builtin.none { it.id == id } }
+                .filter { id -> builtin.none { it.id == id } && id != "newzealand-otago" }
                 .map { id ->
                     val m = byId.getValue(id)
                     TransitRegion(
@@ -98,3 +102,16 @@ fun proxyRegionKey(regionId: String): String? = when (regionId) {
     "newzealand-canterbury" -> "canterbury"
     else -> null
 }
+
+/** Keyless public live feed served by the live proxy Worker (no user proxy toggle or key needed). */
+fun publicLiveRegionKey(regionId: String): String? = when (regionId) {
+    "newzealand-baybus" -> "bayofplenty"
+    "newzealand-busit" -> "waikato"
+    "newzealand-gobay" -> "hawkesbay"
+    "newzealand-taranaki" -> "taranaki"
+    "newzealand-nelson" -> "nelson"
+    NzRegions.DUNEDIN_ID, NzRegions.QUEENSTOWN_ID -> "otago"
+    else -> null
+}
+
+fun isOtagoCity(regionId: String): Boolean = regionId == NzRegions.DUNEDIN_ID || regionId == NzRegions.QUEENSTOWN_ID

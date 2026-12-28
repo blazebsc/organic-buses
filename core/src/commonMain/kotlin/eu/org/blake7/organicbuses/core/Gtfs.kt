@@ -18,6 +18,22 @@ data class GtfsData(
     val shapes: Map<String, Shape>,
 )
 
+/** Split the Otago feed into its Dunedin (OTA00) or Queenstown (OTA01) network. */
+fun GtfsData.filterToOtagoNetwork(queenstown: Boolean): GtfsData {
+    val prefix = if (queenstown) "OTA01" else "OTA00"
+    val cityRoutes = routes.filter { it.id.startsWith(prefix) }
+    val routeIds = cityRoutes.mapTo(HashSet()) { it.id }
+    val cityTrips = trips.filter { it.routeId in routeIds }
+    val cityStops = stops.filter { if (queenstown) it.lon < 169.5 else it.lon >= 169.5 }
+    val shapeIds = cityRoutes.flatMapTo(HashSet()) { r -> r.directions.flatMap { d -> d.shapes } }
+    return copy(
+        routes = cityRoutes,
+        stops = cityStops,
+        trips = cityTrips,
+        shapes = shapes.filterKeys { it in shapeIds },
+    )
+}
+
 /** Downloads and parses a GTFS static zip entirely on the client, no server needed. */
 class GtfsLoader(private val client: HttpClient = HttpClient()) {
     suspend fun fetch(sourceUrl: String): ByteArray =

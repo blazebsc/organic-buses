@@ -1,8 +1,9 @@
 # Organic Buses live proxy (optional)
 
-Cloudflare Worker that holds agency API keys and serves normalised vehicle positions for the
-Organic Buses app. The app works without it; live vehicle dots for Auckland, Wellington and
-Christchurch are only enabled when you deploy this Worker and turn on the proxy in the app.
+Cloudflare Worker that serves normalised vehicle positions for the Organic Buses app.
+
+- Keyless public feeds: Bay of Plenty, Taranaki, Waikato, Nelson, Hawke's Bay and Otago (Dunedin + Queenstown). These work out of the box with the hosted Worker at `https://organicbuses.blake7.eu.org`.
+- Keyed feeds: Auckland, Wellington and Christchurch use free agency API keys held as Worker secrets. The app enables these with the optional "Live vehicle proxy" toggle.
 
 ## Deploy
 
@@ -20,6 +21,6 @@ Christchurch are only enabled when you deploy this Worker and turn on the proxy 
 4. Open the app, tap the region pill, turn on "Live vehicle proxy" and paste the
    `https://organicbuses.blake7.eu.org` URL.
 
-Endpoints: `GET /` health and configured flags, `GET /vehicles?region=auckland|wellington|canterbury`, `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app).
+Endpoints: `GET /` health and configured flags, `GET /vehicles?region=...` with regions `auckland`, `wellington`, `canterbury`, `bayofplenty`, `taranaki`, `waikato`, `nelson`, `hawkesbay`, `otago`, and `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app).
 
 Test: `node test.mjs`

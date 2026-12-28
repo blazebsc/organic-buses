@@ -360,16 +360,16 @@ function binaryBytes(raw) {
   return null;
 }
 
-async function openWebSocket(url) {
-  const resp = await fetch(url, { headers: { Upgrade: "websocket" } });
+async function openWebSocket(url, extraHeaders = {}) {
+  const resp = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", ...extraHeaders, Upgrade: "websocket" } });
   const ws = resp.webSocket;
-  if (!ws) throw new Error("websocket upgrade failed (" + resp.status + ")");
+  if (!ws) throw new Error("websocket upgrade failed (" + resp.status + ") " + (await resp.text()).slice(0, 120));
   ws.accept();
   return ws;
 }
 
 async function fetchRideGuide(orgId) {
-  const ws = await openWebSocket("https://rti.ride.guide/");
+  const ws = await openWebSocket("https://rti.ride.guide/", { Origin: "https://app.ride.guide", Referer: "https://app.ride.guide/" });
   return await new Promise((resolve, reject) => {
     let vps = null;
     let tus = null;
