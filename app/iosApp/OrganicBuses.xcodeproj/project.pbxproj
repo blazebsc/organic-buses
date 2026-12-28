@@ -9,7 +9,10 @@
 /* Begin PBXBuildFile section */
 		1997142A5F6337D3E17FFE2B /* OrganicBusesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1BBEA748C80FD567808C4BD /* OrganicBusesWidget.swift */; };
 		1ABA18DE8BE39ED778E5E3C4 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD85DD7A968A6D7CE6AF1110 /* iOSApp.swift */; };
+		934CD9028EF57472345CC0F1 /* LiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5361AF5D30C21B5ECFC2F771 /* LiveActivityController.swift */; };
 		B58CB056463EDE98BF07A90C /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E321BB0F62BAAC796235372 /* ContentView.swift */; };
+		C52C1BC687E7F066426BA057 /* OrganicBusesTripAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268CBF2BD565E07D6797B87 /* OrganicBusesTripAttributes.swift */; };
+		C8650671384F7751DE9CFF8C /* OrganicBusesTripAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268CBF2BD565E07D6797B87 /* OrganicBusesTripAttributes.swift */; };
 		F34196EC7F1E8A79973DE24E /* OrganicBusesWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CE7B49BF8F6C782C4A37721E /* OrganicBusesWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -40,6 +43,7 @@
 /* Begin PBXFileReference section */
 		0E321BB0F62BAAC796235372 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		41CD3FA27D3CE87A30FB8E1D /* OrganicBuses.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OrganicBuses.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5361AF5D30C21B5ECFC2F771 /* LiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityController.swift; sourceTree = "<group>"; };
 		7BB08B141BC815D23D4E59B2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		971776C842D8C8568114D4D9 /* OrganicBusesWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OrganicBusesWidget.entitlements; sourceTree = "<group>"; };
 		AD85DD7A968A6D7CE6AF1110 /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
@@ -47,6 +51,7 @@
 		C1E89F622E61C79FCD468C15 /* OrganicBuses.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OrganicBuses.entitlements; sourceTree = "<group>"; };
 		CE7B49BF8F6C782C4A37721E /* OrganicBusesWidgetExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = OrganicBusesWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D1BBEA748C80FD567808C4BD /* OrganicBusesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganicBusesWidget.swift; sourceTree = "<group>"; };
+		F268CBF2BD565E07D6797B87 /* OrganicBusesTripAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganicBusesTripAttributes.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -59,12 +64,21 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		75F70E98A2F08DDA1A6FE392 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F268CBF2BD565E07D6797B87 /* OrganicBusesTripAttributes.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		DF02AD8AC3B9537396C1AE80 /* iosApp */ = {
 			isa = PBXGroup;
 			children = (
 				0E321BB0F62BAAC796235372 /* ContentView.swift */,
 				7BB08B141BC815D23D4E59B2 /* Info.plist */,
 				AD85DD7A968A6D7CE6AF1110 /* iOSApp.swift */,
+				5361AF5D30C21B5ECFC2F771 /* LiveActivityController.swift */,
 				C1E89F622E61C79FCD468C15 /* OrganicBuses.entitlements */,
 			);
 			path = iosApp;
@@ -84,6 +98,7 @@
 			isa = PBXGroup;
 			children = (
 				DF02AD8AC3B9537396C1AE80 /* iosApp */,
+				75F70E98A2F08DDA1A6FE392 /* Shared */,
 				E70360624F5CA0717F1D0070 /* Widget */,
 				289A8A378FCE846A25A888B8 /* Products */,
 			);
@@ -188,6 +203,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				B58CB056463EDE98BF07A90C /* ContentView.swift in Sources */,
+				934CD9028EF57472345CC0F1 /* LiveActivityController.swift in Sources */,
+				C52C1BC687E7F066426BA057 /* OrganicBusesTripAttributes.swift in Sources */,
 				1ABA18DE8BE39ED778E5E3C4 /* iOSApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -196,6 +213,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C8650671384F7751DE9CFF8C /* OrganicBusesTripAttributes.swift in Sources */,
 				1997142A5F6337D3E17FFE2B /* OrganicBusesWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -217,6 +235,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Widget/OrganicBusesWidget.entitlements;
 				INFOPLIST_FILE = Widget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -370,6 +389,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Widget/OrganicBusesWidget.entitlements;
 				INFOPLIST_FILE = Widget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

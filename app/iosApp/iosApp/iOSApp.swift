@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        if #available(iOS 16.1, *) {
+            TripLiveActivityController.shared.start()
+        }
         return true
     }
 

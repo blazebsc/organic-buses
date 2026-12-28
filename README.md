@@ -15,6 +15,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Fare information from GTFS `fare_attributes.txt` / `fare_rules.txt`: price and currency, pay-on-board vs pay-before-boarding, transfer count/default and transfer validity shown on route details
 - Localisation: English and Spanish strings for core map/home/sheet/GO chrome and widget snapshots, selected from the device language, with localised accessibility labels
 - Home-screen widgets: Android app widget and iOS WidgetKit widget (small/medium) show pinned-route departures when available, otherwise nearby departures, with destination, countdown, live flag, accessibility labels and tap-to-open; both read the latest snapshot published by the shared app
+- iOS GO Live Activity: starting a GO trip publishes the current leg, detail and destination to the Lock Screen, Dynamic Island and StandBy; updates as the trip progresses and ends when GO closes
 - Native offline maps on Android/desktop/iOS: once a region loads, MapLibre `OfflineStorage` downloads its style, glyphs and tiles for the region bounds and zoom range, shows progress (`Saving map for offline use · N%`) and stores the pack (`Map saved offline · X MB`); the world region catalog is cached locally so offline relaunches restore the selected region
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips

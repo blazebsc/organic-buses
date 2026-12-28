@@ -54,3 +54,12 @@ expect fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: 
 
 /** Current device language tag (e.g. en-NZ, es-ES), if available. */
 expect fun platformLanguageTag(): String?
+
+/** Update or clear the OS live activity shown during GO guidance. */
+expect fun platformUpdateTripLiveActivity(
+    title: String,
+    detail: String,
+    destination: String,
+    endsAtEpoch: Long,
+    active: Boolean,
+)

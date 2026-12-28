@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,23 @@ internal fun GoModeOverlay(
     val status = remember(session, nowEpoch) { goStatus(session, nowEpoch) }
     var alertMessage by remember(session) { mutableStateOf<String?>(null) }
     val notified = remember(session) { HashSet<String>() }
+    val tripEndEpoch = remember(session, status.windows) {
+        status.windows.lastOrNull()?.let { session.dayBaseEpoch + it.endSecs } ?: (session.startedAtEpoch + 3600)
+    }
+    LaunchedEffect(status.phase, status.title, status.detail, destinationName, tripEndEpoch) {
+        platformUpdateTripLiveActivity(
+            title = status.title,
+            detail = status.detail,
+            destination = destinationName,
+            endsAtEpoch = tripEndEpoch,
+            active = true,
+        )
+    }
+    DisposableEffect(session) {
+        onDispose {
+            platformUpdateTripLiveActivity("", "", destinationName, 0, false)
+        }
+    }
 
     LaunchedEffect(session, nowEpoch) {
         val s = status

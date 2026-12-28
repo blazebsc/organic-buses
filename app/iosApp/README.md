@@ -58,6 +58,11 @@ but add them under Other Linker Flags if the linker asks).
 - The app registers the `organicbuses://` URL scheme (`CFBundleURLTypes` in `project.yml`);
   `iOSApp.swift` forwards opened URLs to `initIosDeepLink` and recreates the Compose host so
   `?region=&dest=&trip=` links restore the shared trip or destination.
+- `Shared/OrganicBusesTripAttributes.swift` defines the ActivityKit attributes used by both the
+  app and widget extension. During GO mode `Platform.ios.kt` posts `OrganicBusesTripLiveActivity`
+  updates with the current leg/countdown/destination; `LiveActivityController.swift` starts,
+  updates and ends the live activity, and `Widget/OrganicBusesWidget.swift` provides the Lock
+  Screen/Dynamic Island UI (`NSSupportsLiveActivities` in `Info.plist`).
 - `Widget/OrganicBusesWidget.swift` is a WidgetKit extension (`OrganicBusesWidgetExtension`) that
   reads the latest widget snapshot from the shared App Group `group.eu.org.blake7.organicbuses`.
   Both targets carry App Group entitlements; `Platform.ios.kt` writes `title`, `subtitle` and

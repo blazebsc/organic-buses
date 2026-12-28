@@ -101,3 +101,5 @@ actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: 
 actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) = Unit
 
 actual fun platformLanguageTag(): String? = runCatching { js("window.navigator.language") as? String }.getOrNull()
+
+actual fun platformUpdateTripLiveActivity(title: String, detail: String, destination: String, endsAtEpoch: Long, active: Boolean) = Unit

@@ -35,3 +35,5 @@ actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: 
 actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) = Unit
 
 actual fun platformLanguageTag(): String? = null
+
+actual fun platformUpdateTripLiveActivity(title: String, detail: String, destination: String, endsAtEpoch: Long, active: Boolean) = Unit

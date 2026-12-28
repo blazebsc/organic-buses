@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import ActivityKit
 
 private let appGroup = "group.eu.org.blake7.organicbuses"
 
@@ -90,7 +91,6 @@ private extension View {
     }
 }
 
-@main
 struct OrganicBusesWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "OrganicBusesWidget", provider: OrganicBusesProvider()) { entry in
@@ -99,5 +99,66 @@ struct OrganicBusesWidget: Widget {
         .configurationDisplayName("Organic Buses")
         .description("Pinned or nearby departures")
         .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct OrganicBusesLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: OrganicBusesTripAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(context.state.title)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                    Spacer()
+                    Text(timerInterval: Date()...Date(timeIntervalSince1970: context.state.endsAtEpoch), countsDown: true)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundColor(Color(red: 0.21, green: 0.77, blue: 0.42))
+                }
+                Text(context.state.detail)
+                    .font(.system(size: 13))
+                    .foregroundColor(Color(red: 0.84, green: 0.87, blue: 0.90))
+                    .lineLimit(2)
+                if !context.state.destination.isEmpty {
+                    Text("To \(context.state.destination)")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(red: 0.6, green: 0.66, blue: 0.72))
+                        .lineLimit(1)
+                }
+            }
+            .padding(14)
+            .activityBackgroundTint(Color(red: 0.043, green: 0.059, blue: 0.078))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.state.title).font(.caption).bold()
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(timerInterval: Date()...Date(timeIntervalSince1970: context.state.endsAtEpoch), countsDown: true)
+                        .font(.caption).bold()
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text(context.state.detail).font(.caption).lineLimit(1)
+                }
+            } compactLeading: {
+                Image(systemName: "bus.fill")
+            } compactTrailing: {
+                Text(timerInterval: Date()...Date(timeIntervalSince1970: context.state.endsAtEpoch), countsDown: true)
+                    .frame(maxWidth: 54)
+            } minimal: {
+                Image(systemName: "bus.fill")
+            }
+            .widgetURL(URL(string: "organicbuses://open"))
+            .keylineTint(Color(red: 0.21, green: 0.77, blue: 0.42))
+        }
+    }
+}
+
+@main
+struct OrganicBusesWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        OrganicBusesWidget()
+        OrganicBusesLiveActivity()
     }
 }

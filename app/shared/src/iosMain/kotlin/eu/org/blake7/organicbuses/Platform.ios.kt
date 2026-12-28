@@ -154,3 +154,26 @@ actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: 
 }
 
 actual fun platformLanguageTag(): String? = (NSUserDefaults.standardUserDefaults.objectForKey("AppleLanguages") as? List<*>)?.firstOrNull() as? String
+
+private const val LIVE_ACTIVITY_NOTIFICATION = "OrganicBusesTripLiveActivity"
+
+actual fun platformUpdateTripLiveActivity(
+    title: String,
+    detail: String,
+    destination: String,
+    endsAtEpoch: Long,
+    active: Boolean,
+) {
+    val info = mapOf<Any?, Any?>(
+        "title" to title,
+        "detail" to detail,
+        "destination" to destination,
+        "endsAtEpoch" to endsAtEpoch.toString(),
+        "active" to active,
+    )
+    NSNotificationCenter.defaultCenter.postNotificationName(
+        LIVE_ACTIVITY_NOTIFICATION,
+        null,
+        info,
+    )
+}

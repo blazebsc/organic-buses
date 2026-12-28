@@ -60,3 +60,5 @@ actual fun platformShareTrip(title: String, text: String, url: String): Boolean 
 }.getOrDefault(false)
 
 actual fun platformLanguageTag(): String? = java.util.Locale.getDefault().toLanguageTag()
+
+actual fun platformUpdateTripLiveActivity(title: String, detail: String, destination: String, endsAtEpoch: Long, active: Boolean) = Unit
