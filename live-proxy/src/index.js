@@ -28,6 +28,16 @@ const UPSTREAMS = {
   },
 };
 
+// Public keyless JSON feeds (Bay of Plenty Baybus, Taranaki Te Pahi).
+const JSON_UPSTREAMS = {
+  bayofplenty: "https://www.baybus.co.nz/api/v1/gtfs-rt/vehiclepositions",
+  taranaki: "https://www.tepahi.govt.nz/api/v1/gtfs-rt/vehiclepositions",
+};
+
+// Ride Guide (Radiola) realtime WebSocket organisations: Waikato/BUSIT, Nelson eBus, Hawke's Bay goBay.
+const RIDEGUIDE_ORGS = { waikato: 103, nelson: 105, hawkesbay: 111 };
+const MATTERSOFT_OTAGO_WS = "https://orc.mattersoft.fi/timetable/websocket/all?map";
+
 function readVarint(bytes, pos) {
   let value = 0;
   let mul = 1;
@@ -216,6 +226,245 @@ export function parseVehiclePositions(buffer) {
   return vehicles;
 }
 
+export function parseJsonGtfsRtVehicles(obj) {
+  const entities = (obj && Array.isArray(obj.entity)) ? obj.entity : [];
+  const out = [];
+  for (const ent of entities) {
+    const v = ent && ent.vehicle;
+    if (!v) continue;
+    const trip = v.trip || {};
+    const pos = v.position || {};
+    const lat = Number(pos.latitude);
+    const lon = Number(pos.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const veh = v.vehicle || {};
+    const id = veh.id != null ? String(veh.id) : (ent.id != null ? String(ent.id) : "");
+    const rawTime = v.timestamp != null ? Number(v.timestamp) : Number((obj.header || {}).timestamp || 0);
+    out.push({
+      id,
+      routeId: trip.route_id != null ? String(trip.route_id) : "",
+      tripId: trip.trip_id != null ? String(trip.trip_id) : "",
+      headsign: "",
+      location: { lat, lon },
+      speed: Number(pos.speed) || 0,
+      heading: Number(pos.bearing) || 0,
+      nextStopId: v.stop_id != null ? String(v.stop_id) : "",
+      scheduleAdherance: 0,
+      time: Number.isFinite(rawTime) ? Math.floor(rawTime) : 0,
+    });
+  }
+  return out;
+}
+
+export function parseRideGuideFeed(buffer) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const feed = fields(bytes);
+  const vps = [];
+  const tus = [];
+  for (const ent of all(feed, 2)) {
+    if (ent.wire !== 2) continue;
+    const ef = fields(ent.v);
+    const vpF = first(ef, 4);
+    if (vpF) {
+      const vp = fields(vpF.v);
+      const posF = first(vp, 2);
+      if (posF) {
+        const pf = fields(posF.v);
+        const latF = first(pf, 1);
+        const lonF = first(pf, 2);
+        if (latF && lonF) {
+          const vehF = first(vp, 8);
+          let id = "";
+          if (vehF) {
+            const vf = fields(vehF.v);
+            const idF = first(vf, 1);
+            if (idF) id = text(idF.v);
+          }
+          if (!id) {
+            const idF = first(ef, 1);
+            if (idF) id = text(idF.v);
+          }
+          const timeF = first(vp, 5);
+          const bearingF = first(pf, 3);
+          const speedF = first(pf, 5);
+          if (id) {
+            vps.push({
+              id,
+              lat: float(latF.v),
+              lon: float(lonF.v),
+              heading: bearingF ? float(bearingF.v) : 0,
+              speed: speedF ? float(speedF.v) : 0,
+              time: timeF ? timeF.v : 0,
+            });
+          }
+        }
+      }
+    }
+    const tuF = first(ef, 3);
+    if (tuF) {
+      const tu = fields(tuF.v);
+      const tripF = first(tu, 1);
+      const vehF = first(tu, 3);
+      if (!tripF || !vehF) continue;
+      const vf = fields(vehF.v);
+      const vidF = first(vf, 1);
+      if (!vidF) continue;
+      const tf = fields(tripF.v);
+      const t = first(tf, 1);
+      const st = first(tf, 2);
+      const r = first(tf, 5);
+      tus.push({
+        vehicleId: text(vidF.v),
+        tripId: t ? text(t.v) : "",
+        routeId: r ? text(r.v) : "",
+        startTime: st ? text(st.v) : "",
+      });
+    }
+  }
+  return { vps, tus };
+}
+
+export function joinRideGuideVehicles(vps, tus, nowSecs = aucklandSecondsNow()) {
+  const byVeh = new Map();
+  for (const t of tus) {
+    if (!t.vehicleId) continue;
+    if (!byVeh.has(t.vehicleId)) byVeh.set(t.vehicleId, []);
+    byVeh.get(t.vehicleId).push(t);
+  }
+  return vps.map((v) => {
+    const updates = byVeh.get(v.id) || [];
+    const chosen = updates.length ? bestTripUpdate(updates, nowSecs) : null;
+    return {
+      id: v.id,
+      routeId: chosen ? chosen.routeId : "",
+      tripId: chosen ? chosen.tripId : "",
+      headsign: "",
+      location: { lat: v.lat, lon: v.lon },
+      speed: v.speed || 0,
+      heading: v.heading || 0,
+      nextStopId: "",
+      scheduleAdherance: 0,
+      time: v.time || 0,
+    };
+  });
+}
+
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function binaryBytes(raw) {
+  if (raw instanceof ArrayBuffer) return new Uint8Array(raw);
+  if (ArrayBuffer.isView(raw)) return new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+  return null;
+}
+
+async function openWebSocket(url) {
+  const resp = await fetch(url, { headers: { Upgrade: "websocket" } });
+  const ws = resp.webSocket;
+  if (!ws) throw new Error("websocket upgrade failed (" + resp.status + ")");
+  ws.accept();
+  return ws;
+}
+
+async function fetchRideGuide(orgId) {
+  const ws = await openWebSocket("https://rti.ride.guide/");
+  return await new Promise((resolve, reject) => {
+    let vps = null;
+    let tus = null;
+    let done = false;
+    const finish = (err) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { ws.close(); } catch {}
+      if (err) reject(err);
+      else resolve(joinRideGuideVehicles(vps || [], tus || []));
+    };
+    const timer = setTimeout(() => finish(new Error("ride guide timed out")), 6000);
+    ws.addEventListener("message", async (event) => {
+      if (done) return;
+      try {
+        const raw = event.data;
+        let bytes;
+        if (typeof raw === "string") bytes = new TextEncoder().encode(raw);
+        else if (binaryBytes(raw)) bytes = binaryBytes(raw);
+        else if (raw && typeof raw.arrayBuffer === "function") bytes = new Uint8Array(await raw.arrayBuffer());
+        if (!bytes) return;
+        const parsed = parseRideGuideFeed(await inflateRaw(bytes));
+        if (parsed.vps.length) vps = parsed.vps;
+        if (parsed.tus.length) tus = parsed.tus;
+        if (vps && tus) finish();
+      } catch (e) {
+        // ignore malformed frame
+      }
+    });
+    ws.addEventListener("error", () => finish(new Error("ride guide websocket error")));
+    ws.addEventListener("close", () => { if (!done && vps) finish(); });
+    ws.send(JSON.stringify({ organisationId: orgId, feedTypes: ["VEHICLE_POSITIONS", "TRIP_UPDATES"], encoding: "deflate-raw" }));
+  });
+}
+
+async function fetchMattersoftOtago() {
+  const ws = await openWebSocket(MATTERSOFT_OTAGO_WS);
+  return await new Promise((resolve, reject) => {
+    const byId = new Map();
+    let done = false;
+    const finish = (err) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { ws.close(); } catch {}
+      if (err && byId.size === 0) reject(err);
+      else resolve([...byId.values()]);
+    };
+    const timer = setTimeout(() => finish(), 1800);
+    ws.addEventListener("message", (event) => {
+      try {
+        const raw = event.data;
+        let str;
+        if (typeof raw === "string") str = raw;
+        else if (raw instanceof ArrayBuffer) str = new TextDecoder().decode(raw);
+        else if (ArrayBuffer.isView(raw)) str = new TextDecoder().decode(new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength));
+        else str = String(raw);
+        for (const part of str.split("|")) {
+          if (!part.startsWith("V_")) continue;
+          const obj = JSON.parse(part.slice(2));
+          if (!obj || !obj.vehicleId || !obj.vehicleLocation) continue;
+          const loc = obj.vehicleLocation.location || {};
+          const lat = Number(loc.latitude);
+          const lon = Number(loc.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+          const fullTrip = obj.tripId != null ? String(obj.tripId) : "";
+          byId.set(String(obj.vehicleId), {
+            id: String(obj.vehicleId),
+            routeId: obj.lineNumber != null ? String(obj.lineNumber) : "",
+            tripId: fullTrip.includes("_") ? fullTrip.split("_")[0] : fullTrip,
+            headsign: "",
+            location: { lat, lon },
+            speed: 0,
+            heading: Number(obj.vehicleLocation.heading || 0),
+            nextStopId: "",
+            scheduleAdherance: 0,
+            time: Math.floor(Date.now() / 1000),
+          });
+        }
+      } catch (e) {
+        // ignore malformed frame
+      }
+    });
+    ws.addEventListener("error", () => finish(new Error("mattersoft websocket error")));
+    ws.send("V_ALL");
+  });
+}
+
+async function fetchJsonUpstream(url) {
+  const upstream = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "organic-buses-live-proxy" } });
+  if (!upstream.ok) throw new Error("upstream returned " + upstream.status);
+  return parseJsonGtfsRtVehicles(await upstream.json());
+}
+
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Content-Type": "application/json; charset=utf-8",
@@ -259,6 +508,13 @@ export default {
     }
     if (url.pathname === "/vehicles") {
       const regionId = (url.searchParams.get("region") || "").toLowerCase();
+      try {
+        if (JSON_UPSTREAMS[regionId]) return json(await fetchJsonUpstream(JSON_UPSTREAMS[regionId]));
+        if (RIDEGUIDE_ORGS[regionId]) return json(await fetchRideGuide(RIDEGUIDE_ORGS[regionId]));
+        if (regionId === "otago") return json(await fetchMattersoftOtago());
+      } catch (e) {
+        return json({ error: "upstream fetch failed", detail: String(e) }, 502);
+      }
       const up = UPSTREAMS[regionId];
       if (!up) return json({ error: "unknown region" }, 404);
       if (!env[up.keyEnv]) return json({ error: up.keyEnv + " is not configured" }, 503);

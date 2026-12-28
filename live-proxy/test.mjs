@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import worker, { parseVehiclePositions } from "./src/index.js";
+import worker, { joinRideGuideVehicles, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseVehiclePositions } from "./src/index.js";
 
 function varint(n) {
   const out = [];
@@ -44,6 +44,43 @@ assert.ok(Math.abs(parsed[0].location.lat + 40.35) < 1e-4);
 assert.ok(Math.abs(parsed[0].location.lon - 175.61) < 1e-4);
 assert.strictEqual(parsed[0].speed, 8.5);
 assert.strictEqual(parsed[0].time, 1798435000);
+
+const jsonVehicles = parseJsonGtfsRtVehicles({
+  header: { timestamp: 1798438511 },
+  entity: [{
+    id: "e1",
+    vehicle: {
+      trip: { trip_id: "t1", route_id: "r1" },
+      position: { latitude: -37.7, longitude: 176.1, bearing: 22.5, speed: 12.5 },
+      timestamp: 1798438511,
+      stop_id: "s1",
+      vehicle: { id: "v1" },
+    },
+  }],
+});
+assert.strictEqual(jsonVehicles.length, 1);
+assert.strictEqual(jsonVehicles[0].id, "v1");
+assert.strictEqual(jsonVehicles[0].routeId, "r1");
+assert.strictEqual(jsonVehicles[0].tripId, "t1");
+assert.strictEqual(jsonVehicles[0].time, 1798438511);
+assert.ok(Math.abs(jsonVehicles[0].location.lat + 37.7) < 1e-4);
+
+// Ride Guide sends vehicle positions and trip updates as separate protobuf frames.
+const rgVp = [...bytesField(2, pos), ...bytesField(8, strField(1, "v1")), ...varintField(5, 1798438520)];
+const rgTuTrip = [...strField(1, "t9"), ...strField(2, "00:00:00"), ...strField(5, "r9")];
+const rgTu = [...bytesField(1, rgTuTrip), ...bytesField(3, strField(1, "v1"))];
+const rgFeed = Uint8Array.from([
+  ...bytesField(2, [...strField(1, "e-vp"), ...bytesField(4, rgVp)]),
+  ...bytesField(2, [...strField(1, "e-tu"), ...bytesField(3, rgTu)]),
+]);
+const rg = parseRideGuideFeed(rgFeed);
+assert.strictEqual(rg.vps.length, 1);
+assert.strictEqual(rg.tus.length, 1);
+const rgJoined = joinRideGuideVehicles(rg.vps, rg.tus, 43200);
+assert.strictEqual(rgJoined.length, 1);
+assert.strictEqual(rgJoined[0].routeId, "r9");
+assert.strictEqual(rgJoined[0].tripId, "t9");
+assert.strictEqual(rgJoined[0].time, 1798438520);
 
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);
