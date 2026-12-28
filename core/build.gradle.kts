@@ -8,6 +8,9 @@ plugins {
 
 kotlin {
     jvm()
+    js { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
        namespace = "eu.org.blake7.organicbuses.core"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -33,6 +36,12 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(libs.ktor.clientOkhttp)
+        }
+        jsMain.dependencies {
+            implementation(libs.ktor.clientJs)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.clientDarwin)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

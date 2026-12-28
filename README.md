@@ -10,12 +10,16 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list and next departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
-- Worldwide region catalog generated from Mobility Database (1,851 regions in 83 countries, 196 with keyless live vehicles). The region picker browses by country then region, with global city/region/country search. Static timetables and live feeds are loaded on demand.
+- Worldwide region catalog generated from Mobility Database and Organic Maps (2,532 regions in 84 countries: 196 with keyless live vehicles, 100 with keyed live feeds and 160 with service alerts). The region picker browses by country, city and operator, with ranked global city/region/provider/country search. Static timetables, live feeds and alerts are loaded on demand.
+- Service alerts banner with active-period filtering and cleaned alert text
+- Optional per-region free API key entry for keyed live feeds (stored on-device, passed through the Worker)
+- Trip planner step-by-step details: walking legs, board/alight stops, times, live trip flags and an Open route action
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT
 - Optional Cloudflare Worker proxy for keyed live feeds in Auckland, Wellington and Christchurch
 - Optional Organic Maps engine screen
+- Android, desktop and web (Kotlin/JS + MapLibre Compose); iOS target and Xcode host scaffold
 
 ## Data sources
 
@@ -29,7 +33,9 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Hawke's Bay live data: Ride Guide realtime WebSocket
 - Northland, Gisborne and Invercargill live data: Ride Guide realtime WebSocket via the Worker
 - Gisborne, Marlborough and Invercargill static timetables: generated from the public Ride Guide schedule API by `tools/build_rideguide_gtfs.py` and committed under `feeds/`
-- Generic GTFS-RT: the Worker `/gtfsrt` endpoint decodes standard VehiclePositions/TripUpdates protobuf and JSON feeds for any world region with a keyless feed. The catalog is built by `tools/build_world_catalog.py`.
+- Generic GTFS-RT: the Worker `/gtfsrt` endpoint decodes standard VehiclePositions/TripUpdates protobuf and JSON feeds for any world region with a keyless feed, and passes optional user API keys through with `X-Upstream-Key` (and `keyParam`/`keyIn`). Service alerts use `/alerts?url=...`. The catalog is built by `tools/build_world_catalog.py`.
+- Organic Maps gtfs-osm-matcher extras: `tools/build_world_catalog.py` merges match-report regions not already in Mobility Database (for example many Japanese municipal operators).
+- Web CORS fallback: on Kotlin/JS, static GTFS feeds and the Horizons/Organic Maps JSON endpoints route through the Worker `/feed?url=...` endpoint, which only fetches hosts allowlisted from the catalog (`live-proxy/src/feed-hosts.js`).
 - Not covered yet: Timaru/South Canterbury (MyWay by Metro is on-demand only, no fixed routes or public GTFS) and the West Coast (no local public bus service or GTFS; only commercial coaches)
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
@@ -40,6 +46,8 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - `app/shared/` Compose Multiplatform UI and MapLibre map
 - `app/androidApp/` Android app and Organic Maps engine screen
 - `app/desktopApp/` desktop entry
+- `app/webApp/` web entry (Kotlin/JS, ES modules)
+- `app/iosApp/` iOS XcodeGen project and SwiftUI host (build on macOS)
 - `live-proxy/` optional Cloudflare Worker for live vehicle positions
 - `server/` unused Ktor scaffold
 
@@ -59,7 +67,25 @@ If your checkout is elsewhere, set `ORGANIC_MAPS_SDK_REPO` or pass `-PorganicMap
 ./gradlew :app:androidApp:assembleDebug
 ./gradlew :app:androidApp:installDebug
 ./gradlew :app:desktopApp:runBuses
+./gradlew :core:jvmTest
 ```
+
+### Web
+
+```sh
+./gradlew :app:webApp:jsBrowserDistribution
+python3 -m http.server 8080 -d app/webApp/build/dist/js/productionExecutable
+```
+
+Then open http://localhost:8080. The production bundle is Kotlin/JS with ES modules and
+MapLibre Compose's web runtime (Skiko WebAssembly). Web builds need Node.js/Yarn as managed by
+the Kotlin Gradle plugin. Static GTFS fetches are CORS-proxied through the Worker `/feed` endpoint.
+
+### iOS
+
+Requires macOS with Xcode (Kotlin/Native iOS targets cannot build on Linux). See
+[app/iosApp/README.md](app/iosApp/README.md) for the XcodeGen setup, linker flags and current
+iOS wiring gaps (location updates and `NSUserDefaults` persistence).
 
 ## Optional live proxy
 

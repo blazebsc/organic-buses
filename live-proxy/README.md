@@ -21,8 +21,12 @@ Cloudflare Worker that serves normalised vehicle positions for the Organic Buses
 4. Open the app, tap the region pill, turn on "Live vehicle proxy" and paste the
    `https://organicbuses.blake7.eu.org` URL.
 
-Worldwide GTFS-RT: `GET /gtfsrt?url=<vehicle positions feed>&trips=<optional trip updates feed>&tz=<IANA timezone>` decodes standard protobuf or JSON feeds and returns normalised vehicles.
+Worldwide GTFS-RT: `GET /gtfsrt?url=<vehicle positions feed>&trips=<optional trip updates feed>&tz=<IANA timezone>` decodes standard protobuf or JSON feeds and returns normalised vehicles. Optional keyed feeds send the user's key in the `X-Upstream-Key` request header with `keyParam=<param name>` and `keyIn=header|query`; keys are never stored by the Worker.
 
-Endpoints: `GET /` health and configured flags, `GET /vehicles?region=...` with regions `auckland`, `wellington`, `canterbury`, `bayofplenty`, `taranaki`, `waikato`, `nelson`, `hawkesbay`, `otago`, `northland`, `gisborne`, `southland`, and `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app).
+Service alerts: `GET /alerts?url=<alerts feed>` parses GTFS-RT ServiceAlerts (protobuf or JSON) into JSON and cleans HTML entities.
+
+Static/JSON feed proxy: `GET /feed?url=<encoded https url>` streams an upstream feed with CORS headers. Only hosts allowlisted in `src/feed-hosts.js` (generated from the world catalog plus Horizons, Organic Maps and Transitous) are allowed. Used by the web app to bypass missing CORS headers on GTFS hosts.
+
+Endpoints: `GET /` health and configured flags, `GET /vehicles?region=...` with regions `auckland`, `wellington`, `canterbury`, `bayofplenty`, `taranaki`, `waikato`, `nelson`, `hawkesbay`, `otago`, `northland`, `gisborne`, `southland`, `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app), `GET /gtfsrt`, `GET /alerts`, and `GET /feed`. CORS preflight (`OPTIONS`) is supported for keyed requests.
 
 Test: `node test.mjs`

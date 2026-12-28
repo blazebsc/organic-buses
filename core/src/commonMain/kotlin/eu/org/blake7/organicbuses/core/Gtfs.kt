@@ -17,7 +17,7 @@ data class GtfsData(
     val stops: List<Stop>,
     val trips: List<Trip>,
     val shapes: Map<String, Shape>,
-    val timezone: String = "Pacific/Auckland",
+    val timezone: String = "UTC",
 )
 
 /** Split the Otago feed into its Dunedin (OTA00) or Queenstown (OTA01) network. */
@@ -39,12 +39,12 @@ fun GtfsData.filterToOtagoNetwork(queenstown: Boolean): GtfsData {
 /** Downloads and parses a GTFS static zip entirely on the client, no server needed. */
 class GtfsLoader(private val client: HttpClient = HttpClient()) {
     suspend fun fetch(sourceUrl: String): ByteArray =
-        client.get(sourceUrl) { header("User-Agent", "OrganicBuses/1.0 (GTFS)") }.bodyAsBytes()
+        client.get(platformFeedUrl(sourceUrl)) { header("User-Agent", "OrganicBuses/1.0 (GTFS)") }.bodyAsBytes()
 
     /** Download (or reuse a fresh cached zip) + parse on a background dispatcher. */
     suspend fun load(
         sourceUrl: String,
-        today: LocalDate = todayNz(),
+        today: LocalDate? = null,
         cacheDir: String? = null,
         cacheKey: String? = null,
         maxCacheAgeSeconds: Long = 12 * 3600,
@@ -89,6 +89,11 @@ private fun parseRouteStops(zip: ZipArchive): Map<String, Set<String>> {
 
 fun todayNz(): LocalDate =
     Clock.System.now().toLocalDateTime(TimeZone.of("Pacific/Auckland")).date
+
+private fun todayIn(timezone: String): LocalDate {
+    val zone = runCatching { TimeZone.of(timezone) }.getOrNull() ?: TimeZone.currentSystemDefault()
+    return Clock.System.now().toLocalDateTime(zone).date
+}
 
 /** RFC-4180-ish CSV line splitter: handles quoted fields, doubled quotes, commas in quotes. */
 internal fun parseCsvLine(line: String): List<String> {
@@ -172,7 +177,15 @@ private fun normalizeHex(color: String, fallback: String): String {
     return if (c.length == 6 && c.all { it.isDigit() || it in 'A'..'F' }) c else fallback
 }
 
-private fun parseGtfs(zip: ZipArchive, today: LocalDate): GtfsData {
+private fun parseGtfs(zip: ZipArchive, todayOverride: LocalDate?): GtfsData {
+    var agencyTimezone = ""
+    zip.forEachCsv("agency.txt") { h, f ->
+        if (agencyTimezone.isEmpty()) {
+            val tz = h.col(f, "agency_timezone")
+            if (tz.isNotEmpty()) agencyTimezone = tz
+        }
+    }
+    val today = todayOverride ?: todayIn(agencyTimezone.ifBlank { "UTC" })
     val todayStr = today.toString().replace("-", "")
     val todayDow = dayOfWeekMon0(today)
     val dayCols = listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -195,14 +208,6 @@ private fun parseGtfs(zip: ZipArchive, today: LocalDate): GtfsData {
         when (h.col(f, "exception_type")) {
             "1" -> activeServices.add(sid)
             "2" -> activeServices.remove(sid)
-        }
-    }
-
-    var agencyTimezone = ""
-    zip.forEachCsv("agency.txt") { h, f ->
-        if (agencyTimezone.isEmpty()) {
-            val tz = h.col(f, "agency_timezone")
-            if (tz.isNotEmpty()) agencyTimezone = tz
         }
     }
 
@@ -368,7 +373,7 @@ private fun parseGtfs(zip: ZipArchive, today: LocalDate): GtfsData {
         stops = stops,
         trips = trips,
         shapes = shapes,
-        timezone = agencyTimezone.ifBlank { "Pacific/Auckland" },
+        timezone = agencyTimezone.ifBlank { "UTC" },
     )
 }
 

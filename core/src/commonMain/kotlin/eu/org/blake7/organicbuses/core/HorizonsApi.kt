@@ -18,7 +18,7 @@ class HorizonsApi(
     private val json = Json { ignoreUnknownKeys = true }
 
     private suspend inline fun <reified T> get(path: String): T =
-        json.decodeFromString(client.get("$baseUrl$path").bodyAsText())
+        json.decodeFromString(client.get(platformFeedUrl("$baseUrl$path")).bodyAsText())
 
     suspend fun routes(): List<Route> = get("/api/routes")
 

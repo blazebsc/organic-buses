@@ -10,6 +10,13 @@ plugins {
 
 kotlin {
     jvm()
+    js { browser() }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
     android {
        namespace = "eu.org.blake7.organicbuses.app.shared"
        compileSdk = libs.versions.android.compileSdk.get().toInt()

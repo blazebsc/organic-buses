@@ -1,3 +1,5 @@
+import { FEED_HOSTS } from "./feed-hosts.js";
+
 // Optional feed proxy for Organic Buses. Holds the agency API keys as Worker secrets
 // and exposes normalised vehicle positions as JSON. Nothing here is required by the app.
 
@@ -839,6 +841,17 @@ function json(body, status = 200) {
 
 export default {
   async fetch(request, env = {}) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Headers": "*",
+          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Access-Control-Max-Age": "86400",
+        },
+      });
+    }
     const url = new URL(request.url);
     if (url.pathname === "/" || url.pathname === "/health") {
       return json({
@@ -867,6 +880,25 @@ export default {
         });
       } catch (e) {
         return json({ error: "upstream fetch failed", detail: String(e) }, 502);
+      }
+    }
+    if (url.pathname === "/feed") {
+      const target = validFeedUrl(url.searchParams.get("url"));
+      if (!target) return json({ error: "valid http(s) url required" }, 400);
+      if (target.protocol !== "https:" || !FEED_HOSTS.has(target.hostname.toLowerCase())) {
+        return json({ error: "feed host not allowed" }, 403);
+      }
+      try {
+        const upstream = await fetch(target.toString(), {
+          headers: { Accept: "*/*", "Accept-Encoding": "identity", "User-Agent": "OrganicBuses/1.0 Feed" },
+        });
+        if (!upstream.ok) return json({ error: "upstream returned " + upstream.status }, 502);
+        const headers = new Headers({ "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=1800" });
+        const ct = upstream.headers.get("Content-Type");
+        if (ct) headers.set("Content-Type", ct);
+        return new Response(upstream.body, { status: 200, headers });
+      } catch (e) {
+        return json({ error: "feed fetch failed", detail: String(e) }, 502);
       }
     }
     if (url.pathname === "/alerts") {

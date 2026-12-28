@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
@@ -9,20 +7,17 @@ plugins {
 kotlin {
     js {
         browser()
-        binaries.executable()
-    }
-
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
+        useEsModules()
         binaries.executable()
     }
 
     sourceSets {
-        commonMain.dependencies {
+        jsMain.dependencies {
             implementation(project(":app:shared"))
-
             implementation(libs.compose.ui)
+            implementation(libs.wrappers.browser)
+            implementation(libs.maplibre.compose)
+            implementation(npm("@js-joda/timezone", "2.22.0"))
         }
     }
 }

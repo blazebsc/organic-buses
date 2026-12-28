@@ -394,7 +394,7 @@ fun App(
                     val data = if (region.id == NzRegions.DUNEDIN_ID) loaded.filterToOtagoNetwork(queenstown = false)
                         else if (region.id == NzRegions.QUEENSTOWN_ID) loaded.filterToOtagoNetwork(queenstown = true)
                         else loaded
-                    regionTimezone = data.timezone.ifBlank { "Pacific/Auckland" }
+                    regionTimezone = data.timezone.ifBlank { if (region.country == "New Zealand") "Pacific/Auckland" else "UTC" }
                     shapeCache.putAll(data.shapes)
                     stops = data.stops
                     trips = data.trips
@@ -610,7 +610,7 @@ fun App(
         }
 
         val liveAvailable = currentRegion.live ||
-            currentRegion.keyLiveVehicleUrl != null ||
+            (currentRegion.keyLiveVehicleUrl != null && currentApiKey.isNotBlank()) ||
             publicLiveRegionKey(regionId) != null ||
             (proxyRegionKey(regionId) != null && proxyEnabled)
 
@@ -639,7 +639,7 @@ fun App(
                 val ids: Collection<String> = if (regionId == NzRegions.HORIZONS_ID) {
                     horizonsRouteStops[r.id] ?: r.stopIds()
                 } else r.stopIds()
-                for (sid in ids) m.putIfAbsent(sid, hex)
+                for (sid in ids) if (sid !in m) m[sid] = hex
             }
             m
         }

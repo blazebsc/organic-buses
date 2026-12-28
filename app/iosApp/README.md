@@ -1,0 +1,30 @@
+# Organic Buses iOS app
+
+The shared Compose UI lives in `app/shared`. The iOS targets (`iosArm64`, `iosSimulatorArm64`) build a
+static `Shared.framework`; MapLibre Compose supplies the Metal map runtime.
+
+Building requires macOS with Xcode 16 or newer (Kotlin/Native iOS targets cannot build on Linux).
+
+## Build
+
+```sh
+brew install xcodegen   # once
+cd app/iosApp
+xcodegen generate
+open OrganicBuses.xcodeproj
+```
+
+Run the `OrganicBuses` scheme on an iOS 15.5+ simulator or device. The pre-build script runs
+`./gradlew :app:shared:embedAndSignAppleFrameworkForXcode`, which builds and embeds `Shared.framework`.
+
+The Xcode target links `-lc++` and `-lz`; MapLibre Compose also needs Metal, CoreFoundation,
+CoreGraphics, CoreText, Foundation, ImageIO and QuartzCore (all auto-linked via Swift/UIKit imports,
+but add them under Other Linker Flags if the linker asks).
+
+## Not yet wired on iOS
+
+- Location permission is declared in `Info.plist`, but `MainViewController()` does not yet pass
+  `CLLocationManager` updates into `App(userLocation = ...)`.
+- Preferences (region, favourites, proxy settings, keyed API keys) are held in memory until
+  `NSUserDefaults` wiring is added in `iosMain`.
+- GTFS zip caching on iOS is in-memory (`core/src/iosMain/.../FeedCache.ios.kt`).

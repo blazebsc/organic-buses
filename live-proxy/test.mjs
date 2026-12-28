@@ -108,6 +108,39 @@ assert.strictEqual(alerts[0].header, "Detour on Route 9");
 assert.strictEqual(alerts[0].description, "Use stop 12 instead");
 assert.deepStrictEqual(alerts[0].routeIds, ["route-9"]);
 
+const options = await worker.fetch(new Request("https://x/gtfsrt", { method: "OPTIONS" }), {}, {});
+assert.strictEqual(options.status, 204);
+assert.strictEqual(options.headers.get("Access-Control-Allow-Headers"), "*");
+
+const blocked = await worker.fetch(new Request("https://x/feed?url=" + encodeURIComponent("https://example.com/gtfs.zip")), {}, {});
+assert.strictEqual(blocked.status, 403);
+
+// Keyed feed pass-through: upstream key is sent as header or query parameter and never echoed.
+const origFetch = globalThis.fetch;
+let seenUrl = "";
+let seenHeaders = {};
+globalThis.fetch = async (target, init = {}) => {
+  seenUrl = String(target);
+  seenHeaders = init.headers || {};
+  return new Response(gFeedVp, { status: 200, headers: { "Content-Type": "application/x-protobuf" } });
+};
+try {
+  const qs = new URLSearchParams({ url: "https://rt.example/vp", tz: "UTC", keyParam: "Authorization", keyIn: "header" });
+  const headerResp = await worker.fetch(
+    new Request("https://x/gtfsrt?" + qs, { headers: { "X-Upstream-Key": "secret-key" } }),
+    {},
+    {},
+  );
+  assert.strictEqual(headerResp.status, 200);
+  assert.strictEqual(seenHeaders.Authorization, "secret-key");
+  assert.ok(!seenUrl.includes("secret-key"));
+  const qs2 = new URLSearchParams({ url: "https://rt.example/vp", tz: "UTC", keyParam: "api_key", keyIn: "query" });
+  await worker.fetch(new Request("https://x/gtfsrt?" + qs2, { headers: { "X-Upstream-Key": "q-secret" } }), {}, {});
+  assert.ok(seenUrl.includes("api_key=q-secret"));
+} finally {
+  globalThis.fetch = origFetch;
+}
+
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);
 const h = await health.json();

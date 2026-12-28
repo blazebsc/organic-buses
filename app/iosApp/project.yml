@@ -1,0 +1,55 @@
+name: OrganicBuses
+options:
+  bundleIdPrefix: eu.org.blake7
+  deploymentTarget:
+    iOS: "15.5"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    PRODUCT_BUNDLE_IDENTIFIER: eu.org.blake7.organicbuses
+targets:
+  OrganicBuses:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Organic Buses
+        UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: Organic Buses uses your location to show nearby stops and live buses.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-lc++"
+          - "-lz"
+          - "-framework"
+          - "CoreFoundation"
+          - "-framework"
+          - "CoreGraphics"
+          - "-framework"
+          - "CoreText"
+          - "-framework"
+          - "Foundation"
+          - "-framework"
+          - "ImageIO"
+          - "-framework"
+          - "Metal"
+          - "-framework"
+          - "QuartzCore"
+    preBuildScripts:
+      - name: Compile Kotlin Framework
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
+            echo "Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED"
+            exit 0
+          fi
+          cd "$SRCROOT/../.."
+          ./gradlew :app:shared:embedAndSignAppleFrameworkForXcode

@@ -98,7 +98,7 @@ object NzRegions {
 
     suspend fun load(client: HttpClient = HttpClient()): List<TransitRegion> {
         return try {
-            val text = client.get("https://pt.organicmaps.app/data/match-report.json").bodyAsText()
+            val text = client.get(platformFeedUrl("https://pt.organicmaps.app/data/match-report.json")).bodyAsText()
             val report = Json { ignoreUnknownKeys = true }.decodeFromString<MatchReport>(text)
             val byId = report.matchedRegions
                 .filter { it.region.startsWith("newzealand-") }

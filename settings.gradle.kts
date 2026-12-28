@@ -46,7 +46,6 @@ plugins {
 include(":app:androidApp")
 include(":app:desktopApp")
 include(":app:shared")
-// webApp needs the js/wasm targets back; excluded for the map-first v1
-// include(":app:webApp")
+include(":app:webApp")
 include(":core")
 include(":server")
