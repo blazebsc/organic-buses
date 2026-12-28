@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         TripAlertNotifier.init(applicationContext)
+        initAndroidShare(applicationContext)
 
         setContent {
             val context = LocalContext.current

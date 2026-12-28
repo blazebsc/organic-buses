@@ -312,6 +312,10 @@ fun App(
         val uiScope = rememberCoroutineScope()
         val deepLink = remember { platformReadDeepLink() }
         val linkedRegion = deepLink?.regionId?.takeIf { it.isNotBlank() }
+        val deepLinkJourney = remember { deepLink?.tripToken?.let { decodeSharedTrip(it) } }
+        val sharedLinkDestinationId = remember {
+            if (deepLinkJourney != null) deepLink?.destinationId?.takeIf { it.isNotBlank() } else null
+        }
         val migratedInitialRegion = when {
             linkedRegion != null -> linkedRegion
             initialRegionId == "newzealand-otago" -> null
@@ -364,6 +368,8 @@ fun App(
         var pendingRouteId by remember { mutableStateOf(deepLink?.routeId) }
         var pendingStopId by remember { mutableStateOf(deepLink?.stopId) }
         var pendingDestinationId by remember { mutableStateOf(deepLink?.destinationId) }
+        var sharedTrip by remember { mutableStateOf(deepLinkJourney) }
+        var sharedTripToken by remember { mutableStateOf(if (deepLinkJourney != null) deepLink?.tripToken else null) }
         var searchOpen by remember { mutableStateOf(false) }
         var showAlerts by remember { mutableStateOf(false) }
         var webInstallAvailable by remember { mutableStateOf(false) }
@@ -533,8 +539,8 @@ fun App(
             }
         }
 
-        LaunchedEffect(regionId, selectedRouteId, selectedStopId, destinationStopId) {
-            platformUpdateUrlState(regionId, selectedRouteId, selectedStopId, destinationStopId)
+        LaunchedEffect(regionId, selectedRouteId, selectedStopId, destinationStopId, sharedTripToken) {
+            platformUpdateUrlState(regionId, selectedRouteId, selectedStopId, destinationStopId, sharedTripToken)
         }
 
         LaunchedEffect(regionId) {
@@ -681,6 +687,24 @@ fun App(
         val selectedStop = selectedStopId?.let { stopsById[it] }
         val destinationStop = destinationStopId?.let { stopsById[it] }
         val originStop = originStopId?.let { stopsById[it] }
+        val shareTrip: (UiJourney) -> Unit = { journey ->
+            val destinationName = destinationStop?.name.orEmpty()
+                .ifBlank { journey.legs.lastOrNull()?.toName.orEmpty() }
+            val url = buildTripShareUrl(
+                regionId = regionId,
+                destinationId = destinationStopId
+                    ?: destinationStop?.id
+                    ?: destinationStop?.name?.takeIf { it.isNotBlank() }
+                    ?: journey.legs.lastOrNull()?.toName?.takeIf { it.isNotBlank() },
+                journey = journey,
+            )
+            val title = if (destinationName.isNotBlank()) {
+                "Organic Buses trip to $destinationName"
+            } else {
+                "Organic Buses trip"
+            }
+            platformShareTrip(title, tripShareSummary(journey, destinationName), url)
+        }
 
         val watchedStopIds: Set<String> = remember(nearby, selectedRoute?.id, selectedDirection?.id, selectedStopId, destinationStopId) {
             val ids = HashSet<String>()
@@ -1275,7 +1299,16 @@ fun App(
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
                     loading = trLoading,
-                    onBack = { destinationStopId = null },
+                    onBack = {
+                        destinationStopId = null
+                        sharedTrip = null
+                        sharedTripToken = null
+                    },
+                    initialJourney = sharedTrip.takeIf {
+                        destinationStopId == sharedLinkDestinationId ||
+                            (sharedLinkDestinationId != null && destinationStop.name == sharedLinkDestinationId)
+                    },
+                    onShare = { journey -> shareTrip(journey) },
                     customTime = customJourneyTime,
                     timeOptionsEnabled = regionId != NzRegions.HORIZONS_ID,
                     timeOffsetMin = journeyTimeOffsetMin,
@@ -1427,6 +1460,7 @@ fun App(
                         ?: session.trip.legs.lastOrNull()?.toName.orEmpty(),
                     nowEpoch = nowEpoch,
                     onClose = { activeGoSession = null },
+                    onShare = { shareTrip(session.trip) },
                 )
             }
         }
@@ -2690,11 +2724,12 @@ private fun JourneyPanel(
     onBack: () -> Unit,
     onStart: (UiJourney) -> Unit,
     onOpen: (UiJourney) -> Unit,
+    initialJourney: UiJourney? = null,
+    onShare: (UiJourney) -> Unit = {},
     collapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
 ) {
-    var selectedJourney by remember { mutableStateOf<UiJourney?>(null) }
-    LaunchedEffect(destination.id) { selectedJourney = null }
+    var selectedJourney by remember(destination.id, initialJourney) { mutableStateOf(initialJourney) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             val detail = selectedJourney
@@ -2854,6 +2889,16 @@ private fun JourneyPanel(
                 ) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
                         Text("Start trip · Go", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()
+                        .clickable { onShare(detail) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF16212B),
+                ) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text("Share trip link", color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
                 if (detail.legs.any { it.mode != "WALK" }) {

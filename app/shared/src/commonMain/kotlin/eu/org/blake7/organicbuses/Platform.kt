@@ -27,12 +27,13 @@ expect fun platformPromptInstall(): Boolean
 /** True only on builds that ship the optional Organic Maps map engine screen. */
 expect fun platformHasOrganicMaps(): Boolean
 
-/** Web deep links: ?region=...&route=...&stop=...&dest=... */
+/** Web deep links: ?region=...&route=...&stop=...&dest=...&trip=... */
 data class InitialDeepLink(
     val regionId: String? = null,
     val routeId: String? = null,
     val stopId: String? = null,
     val destinationId: String? = null,
+    val tripToken: String? = null,
 )
 
 expect fun platformReadDeepLink(): InitialDeepLink?
@@ -42,7 +43,11 @@ expect fun platformUpdateUrlState(
     routeId: String?,
     stopId: String?,
     destinationId: String?,
+    tripToken: String?,
 )
+
+/** Share text and a link through the platform share sheet or clipboard. */
+expect fun platformShareTrip(title: String, text: String, url: String): Boolean
 
 /** Schedule a local reminder notification after [delaySeconds]. */
 expect fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String)

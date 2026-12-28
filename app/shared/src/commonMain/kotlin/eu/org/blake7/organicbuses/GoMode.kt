@@ -48,6 +48,7 @@ internal fun GoModeOverlay(
     destinationName: String,
     nowEpoch: Long,
     onClose: () -> Unit,
+    onShare: () -> Unit = {},
 ) {
     val status = remember(session, nowEpoch) { goStatus(session, nowEpoch) }
     var alertMessage by remember(session) { mutableStateOf<String?>(null) }
@@ -98,6 +99,20 @@ internal fun GoModeOverlay(
                         maxLines = 1,
                     )
                 }
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onShare() },
+                    shape = RoundedCornerShape(12.dp),
+                    color = GoPanelBg,
+                ) {
+                    Text(
+                        "Share",
+                        color = Color(0xFF7FD4FF),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
                 Surface(
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onClose() },
                     shape = RoundedCornerShape(12.dp),

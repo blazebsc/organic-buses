@@ -4,7 +4,11 @@ package eu.org.blake7.organicbuses
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSUUID
+import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
+import platform.UIKit.UIApplication
+import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIModalPresentationFullScreen
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -116,7 +120,17 @@ actual fun platformUpdateUrlState(
     routeId: String?,
     stopId: String?,
     destinationId: String?,
+    tripToken: String?,
 ) = Unit
+
+actual fun platformShareTrip(title: String, text: String, url: String): Boolean = runCatching {
+    val root = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return false
+    val items: List<Any?> = listOf(title, text, NSURL.URLWithString(url) ?: url)
+    val controller = UIActivityViewController(activityItems = items, applicationActivities = null)
+    controller.modalPresentationStyle = UIModalPresentationFullScreen
+    root.presentViewController(controller, animated = true, completion = null)
+    true
+}.getOrDefault(false)
 
 actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) {
     scheduleLocalNotification("organic-buses-reminder", delaySeconds.toDouble(), title, message)

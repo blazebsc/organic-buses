@@ -52,8 +52,9 @@ but add them under Other Linker Flags if the linker asks).
 - `IosHostState` in `app/shared/src/iosMain/.../MainViewController.kt` persists region, favourites
   (routes and stops), proxy settings and keyed API keys in `NSUserDefaults`.
 - Local notifications use `UNUserNotificationCenter` in `Platform.ios.kt` for GO alerts, departure
-  reminders and favourite-route disruption alerts, with per-alert dedupe keys persisted in
+  reminders and favourite-route/stop disruption alerts, with per-alert dedupe keys persisted in
   `NSUserDefaults`; `AppDelegate` in `iOSApp.swift` presents banners while the app is foreground.
+- Trip sharing opens the native `UIActivityViewController` share sheet from `Platform.ios.kt`.
 - Verified on the simulator: live map/home with arrivals, simulated location ("Near you" and the
   map blue dot), favourite toggle persisted in `NSUserDefaults` (`favorites = 107`), and the pinned
   route surviving a terminate/relaunch.

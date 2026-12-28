@@ -23,7 +23,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Offline maps and schedules | Partial | Native MapLibre offline packs on Android/desktop/iOS; PWA shell, map and feed caches on web; cached world catalog | Done for maps/timetables; trip planning still needs network |
 | Accounts and cross-device sync | Optional account sync | No accounts, no tracking; favourites/preferences stored on-device | Intentional privacy trade-off; no cross-device sync |
 | Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Not implemented | Gap |
-| Live trip sharing / share ETA with friends | Yes | Not implemented | Gap |
+| Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
 | Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=` links | Web done; native app-link handling not implemented |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
 | Languages and accessibility | Multiple languages; platform accessibility | English UI; Compose semantics labels exist but no full accessibility audit/localisation | Gap |
@@ -39,6 +39,6 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 
 **Home-screen widgets / Live Activities.** The app already has on-device favourites, departures and
 notification plumbing; a small Android app widget and iOS WidgetKit/Live Activity could surface the
-next departures for pinned stops/routes without new backend infrastructure. **Live trip sharing**
-(shareable ETA link) is the next self-contained gap after that. Push notifications while the app is
-closed require a push backend and credentials.
+next departures for pinned stops/routes without new backend infrastructure. Native incoming app
+links and localisation/accessibility follow; background push notifications while the app is closed
+require a push backend and credentials.

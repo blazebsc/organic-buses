@@ -27,6 +27,9 @@ actual fun platformUpdateUrlState(
     routeId: String?,
     stopId: String?,
     destinationId: String?,
+    tripToken: String?,
 ) = Unit
+
+actual fun platformShareTrip(title: String, text: String, url: String): Boolean = false
 
 actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) = Unit

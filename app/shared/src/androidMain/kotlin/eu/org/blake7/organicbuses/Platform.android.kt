@@ -32,4 +32,25 @@ actual fun platformUpdateUrlState(
     routeId: String?,
     stopId: String?,
     destinationId: String?,
+    tripToken: String?,
 ) = Unit
+
+private var androidShareContext: android.content.Context? = null
+
+fun initAndroidShare(context: android.content.Context) {
+    androidShareContext = context.applicationContext
+}
+
+actual fun platformShareTrip(title: String, text: String, url: String): Boolean = runCatching {
+    val ctx = androidShareContext ?: return false
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+        putExtra(android.content.Intent.EXTRA_TEXT, "$text\n$url")
+    }
+    val chooser = android.content.Intent.createChooser(send, title).apply {
+        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    ctx.startActivity(chooser)
+    true
+}.getOrDefault(false)

@@ -67,8 +67,9 @@ actual fun platformReadDeepLink(): InitialDeepLink? = runCatching {
     val route = param("route")
     val stop = param("stop")
     val dest = param("dest")
-    if (region == null && route == null && stop == null && dest == null) null
-    else InitialDeepLink(regionId = region, routeId = route, stopId = stop, destinationId = dest)
+    val trip = param("trip")
+    if (region == null && route == null && stop == null && dest == null && trip == null) null
+    else InitialDeepLink(regionId = region, routeId = route, stopId = stop, destinationId = dest, tripToken = trip)
 }.getOrNull()
 
 actual fun platformUpdateUrlState(
@@ -76,6 +77,7 @@ actual fun platformUpdateUrlState(
     routeId: String?,
     stopId: String?,
     destinationId: String?,
+    tripToken: String?,
 ) {
     runCatching {
         val params: dynamic = js("new URLSearchParams()")
@@ -83,6 +85,7 @@ actual fun platformUpdateUrlState(
         if (routeId != null) params.set("route", routeId)
         if (stopId != null) params.set("stop", stopId)
         if (destinationId != null) params.set("dest", destinationId)
+        if (tripToken != null) params.set("trip", tripToken)
         val query = params.toString() as String
         val path = js("window.location.pathname") as String
         val hash = js("window.location.hash") as String
@@ -91,6 +94,11 @@ actual fun platformUpdateUrlState(
         history.replaceState(null, "", next)
     }
 }
+
+actual fun platformShareTrip(title: String, text: String, url: String): Boolean = runCatching {
+    val share: dynamic = js("(function(t, x, u) { if (navigator.share) { navigator.share({ title: t, text: x, url: u }).catch(function() {}); return true; } if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(u).catch(function() {}); return true; } try { var a = document.createElement('textarea'); a.value = u; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); var ok = document.execCommand('copy'); document.body.removeChild(a); return ok; } catch (e) { return false; } })")
+    (share(title, text, url) as? Boolean) ?: false
+}.getOrDefault(false)
 
 actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) {
     runCatching {

@@ -40,7 +40,15 @@ actual fun platformUpdateUrlState(
     routeId: String?,
     stopId: String?,
     destinationId: String?,
+    tripToken: String?,
 ) = Unit
+
+actual fun platformShareTrip(title: String, text: String, url: String): Boolean = runCatching {
+    val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+    clipboard.setContents(java.awt.datatransfer.StringSelection(url), null)
+    println("SHARE TRIP: $title — $text — $url")
+    true
+}.getOrDefault(false)
 
 actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) {
     val timer = java.util.Timer("trip-alert", true)
