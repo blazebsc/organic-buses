@@ -2,6 +2,7 @@
 package eu.org.blake7.organicbuses
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,12 +23,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
@@ -56,9 +60,11 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
@@ -188,6 +194,7 @@ fun App(
         var trItineraries by remember { mutableStateOf<List<TrItinerary>>(emptyList()) }
         var trLoading by remember { mutableStateOf(false) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
+        var recenterKey by remember { mutableStateOf(0) }
         var proxyUrl by remember { mutableStateOf(normalizeProxyUrl(initialProxyUrl)) }
         var regionCentre by remember { mutableStateOf<LatLon?>(null) }
         var regionBounds by remember { mutableStateOf<DoubleArray?>(null) }
@@ -407,6 +414,24 @@ fun App(
             else journeys.map { localToUi(it, routesById, stopsById) }
         }
 
+        val markerVehicles: List<Pair<Vehicle, Route>> = remember(
+            vehicles, routesById, tripsById, selectedRouteId, selectedDirection?.id, nearbyRows, reference.lat, reference.lon,
+        ) {
+            val r = selectedRoute
+            if (r != null) {
+                val dirId = selectedDirection?.id
+                vehicles.filter { v -> v.routeId == r.id && (dirId == null || tripsById[v.tripId]?.directionId == dirId) }
+                    .mapNotNull { v -> routesById[v.routeId]?.let { v to it } }
+            } else {
+                val ids = nearbyRows.map { it.route.id }.toSet()
+                vehicles
+                    .filter { v -> v.routeId in ids && haversineMeters(reference.lat, reference.lon, v.location.lat, v.location.lon) <= 6000.0 }
+                    .sortedBy { v -> haversineMeters(reference.lat, reference.lon, v.location.lat, v.location.lon) }
+                    .take(40)
+                    .mapNotNull { v -> routesById[v.routeId]?.let { v to it } }
+            }
+        }
+
         val styleUrl = if (dark) DarkStyleUrl else LightStyleUrl
 
         val mapState = rememberMapState(
@@ -481,30 +506,6 @@ fun App(
                         strokeColor = const(color),
                     )
                 }
-                key("route-vehicles") {
-                    val dirId = selectedDirection?.id
-                    val list = vehicles.filter { v ->
-                        v.routeId == selectedRoute.id && (dirId == null || tripsById[v.tripId]?.directionId == dirId)
-                    }
-                    val vSource = rememberGeoJsonSource(
-                        GeoJsonData.Features(
-                            FeatureCollection(list.map {
-                                Feature(
-                                    geometry = Point(Position(longitude = it.location.lon, latitude = it.location.lat)),
-                                    properties = null,
-                                )
-                            }),
-                        ),
-                    )
-                    CircleLayer(
-                        id = "route-vehicles",
-                        source = vSource,
-                        color = const(brightColor(selectedRoute.color)),
-                        radius = const(9.dp),
-                        strokeWidth = const(3.dp),
-                        strokeColor = const(Color.White),
-                    )
-                }
             } else {
                 key("nearby-stops") {
                     val pts = nearby.map { it.stop }
@@ -546,7 +547,7 @@ fun App(
         }
 
         // camera behaviour
-        LaunchedEffect(selectedRouteId, selectedStopId, styleUrl, regionId, regionCentre, regionBounds, useLocation, userLocation) {
+        LaunchedEffect(selectedRouteId, selectedStopId, styleUrl, regionId, regionCentre, regionBounds, useLocation, userLocation, recenterKey) {
             val stop = selectedStop
             val route = selectedRoute
             when {
@@ -608,6 +609,31 @@ fun App(
             ) {
             }
 
+            // live bus symbols projected onto the map
+            val viewport = mapState.viewport
+            if (viewport != null) {
+                val mapWidthDp = viewport.size.width.value
+                val mapHeightDp = viewport.size.height.value
+                markerVehicles.forEach { (v, route) ->
+                    key(v.id) {
+                        val pos = mapState.screenLocationFromPosition(
+                            Position(longitude = v.location.lon, latitude = v.location.lat),
+                        )
+                        if (pos != null && pos.x.value in -30f..(mapWidthDp + 30f) && pos.y.value in -30f..(mapHeightDp + 30f)) {
+                            Box(
+                                Modifier.offset {
+                                    val half = with(density) { 14.dp.toPx() }
+                                    IntOffset(
+                                        (with(density) { pos.x.toPx() } - half).roundToInt(),
+                                        (with(density) { pos.y.toPx() } - half).roundToInt(),
+                                    )
+                                },
+                            ) { BusMarker(route) }
+                        }
+                    }
+                }
+            }
+
             // top chrome over the map
             Row(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
@@ -640,6 +666,24 @@ fun App(
                             Text("OM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
+                }
+            }
+
+            // map controls
+            Column(
+                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = bottomInset + 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MapControlButton(onClick = {
+                    val cam = mapState.cameraPosition
+                    mapState.setCameraPosition(cam.copy(zoom = (cam.zoom + 1.0).coerceAtMost(19.0)))
+                }) { Text("+", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                MapControlButton(onClick = {
+                    val cam = mapState.cameraPosition
+                    mapState.setCameraPosition(cam.copy(zoom = (cam.zoom - 1.0).coerceAtLeast(3.0)))
+                }) { Text("−", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                MapControlButton(onClick = { recenterKey++ }) {
+                    Icon(Icons.Filled.MyLocation, contentDescription = "Recenter map", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -931,7 +975,7 @@ private fun HomePanel(
     onSearch: () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel {
+        BottomPanel(maxHeight = 430) {
             Surface(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().clickable { onSearch() },
                 shape = RoundedCornerShape(16.dp),
@@ -1077,7 +1121,7 @@ private fun RouteDetailPanel(
     onBack: () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel {
+        BottomPanel(maxHeight = 430) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1164,7 +1208,7 @@ private fun StopDetailPanel(
     onRoute: (Route) -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel {
+        BottomPanel(maxHeight = 390) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1312,7 +1356,7 @@ private fun JourneyPanel(
     onOpen: (UiJourney) -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel {
+        BottomPanel(maxHeight = 430) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1479,5 +1523,35 @@ private fun SearchOverlay(
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun MapControlButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.size(44.dp).clip(CircleShape).clickable { onClick() },
+        shape = CircleShape,
+        color = Color(0xCC0B0F14),
+    ) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+@Composable
+private fun BusMarker(route: Route) {
+    val bg = parseColor(route.color)
+    val fg = parseColor(route.textColor)
+    Box(
+        Modifier.size(28.dp)
+            .background(bg, CircleShape)
+            .border(2.dp, Color.White, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.DirectionsBus,
+            contentDescription = "Bus",
+            tint = fg,
+            modifier = Modifier.size(15.dp),
+        )
     }
 }
