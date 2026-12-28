@@ -15,7 +15,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Turn-by-turn GO guidance | Yes | Live countdowns, current-leg highlighting, leave/board/get-off/arrive milestones | Done for transit legs; walking turn-by-turn not included |
 | Trip and departure notifications | Yes, including push | Local notifications for GO, departure reminders and leave/get-off alerts on Android, web and iOS (`UNUserNotificationCenter`); iOS foreground banners | Done while the app is running/scheduled; no remote APNs push |
 | Service alerts | Yes | Active-period filtering, alerts overlay, affected route badges, route-specific alerts | Done |
-| Disruption alerts for favourites | Yes | Favourite-route alert matching with persisted per-alert deduplication (`NSUserDefaults`/`SharedPreferences`/`localStorage`) and local notifications | Done while the app polls alerts; favourite-stop alerts not yet matched |
+| Disruption alerts for favourites | Yes | Favourite-route and favourite-stop alert matching with persisted per-alert deduplication (`NSUserDefaults`/`SharedPreferences`/`localStorage`) and local notifications | Done while the app polls alerts; no background/APNs push |
 | Fare information | Yes | GTFS fare attributes/rules shown on route panels (price, currency, payment timing, transfers) | Done |
 | Fare purchase / stored payment | Yes in supported cities, through agency payment providers | Not implemented | Blocked: needs agency payment APIs, credentials and agreements |
 | Bike share | Yes (plus scooters in some cities) | Keyless CityBikes stations, free bikes/docks, map markers and home-sheet section | Done for bikes; scooters/ride-hail not integrated |
@@ -37,8 +37,8 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 
 ## Next achievable gap
 
-**Favourite-stop disruption notifications.** Service alerts already carry `stopIds`, favourite
-stops persist as `stop:<id>`, and the matching/dedup pipeline from favourite routes can be extended
-without new infrastructure. After that, home-screen widgets or live-trip sharing are the next
-self-contained gaps; push notifications while the app is closed require a push backend and
-credentials.
+**Home-screen widgets / Live Activities.** The app already has on-device favourites, departures and
+notification plumbing; a small Android app widget and iOS WidgetKit/Live Activity could surface the
+next departures for pinned stops/routes without new backend infrastructure. **Live trip sharing**
+(shareable ETA link) is the next self-contained gap after that. Push notifications while the app is
+closed require a push backend and credentials.

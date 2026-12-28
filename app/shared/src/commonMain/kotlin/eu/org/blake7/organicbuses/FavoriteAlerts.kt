@@ -2,12 +2,14 @@ package eu.org.blake7.organicbuses
 
 import eu.org.blake7.organicbuses.core.Route
 import eu.org.blake7.organicbuses.core.ServiceAlert
+import eu.org.blake7.organicbuses.core.Stop
 
 internal data class FavoriteAlertNotification(
     val key: String,
     val title: String,
     val message: String,
     val routeIds: Set<String>,
+    val stopIds: Set<String> = emptySet(),
 )
 
 private fun alertKey(alert: ServiceAlert): String =
@@ -18,15 +20,19 @@ private fun alertKey(alert: ServiceAlert): String =
             alert.start.toString(),
             alert.end.toString(),
             alert.routeIds.joinToString(","),
+            alert.stopIds.joinToString(","),
         ).joinToString("|")
     }
 
 private fun routeAffectedByAlert(route: Route, alert: ServiceAlert): Boolean =
     route.id in alert.routeIds || (route.shortName.isNotBlank() && route.shortName in alert.routeIds)
 
+private fun stopLabel(stop: Stop): String =
+    stop.name.ifBlank { stop.code }.ifBlank { stop.id }
+
 /**
- * Active alerts affecting favourite routes, one notification per alert, skipping alerts already
- * notified in this session. Favourite IDs are matched against the loaded routes so alerts from
+ * Active alerts affecting favourite routes or stops, one notification per alert, skipping alerts
+ * already notified. Favourite IDs are matched against loaded routes and stops so alerts from
  * another region cannot match by coincidence.
  */
 internal fun favoriteAlertNotifications(
@@ -34,33 +40,59 @@ internal fun favoriteAlertNotifications(
     routes: List<Route>,
     favoriteRouteIds: Set<String>,
     alreadyNotified: Set<String> = emptySet(),
+    stops: List<Stop> = emptyList(),
+    favoriteStopIds: Set<String> = emptySet(),
 ): List<FavoriteAlertNotification> {
-    if (favoriteRouteIds.isEmpty() || alerts.isEmpty() || routes.isEmpty()) return emptyList()
-    val favoriteRoutes = routes.filter { it.id in favoriteRouteIds }
-    if (favoriteRoutes.isEmpty()) return emptyList()
+    if (alerts.isEmpty()) return emptyList()
+    if (favoriteRouteIds.isEmpty() && favoriteStopIds.isEmpty()) return emptyList()
+    val favoriteRoutes = if (favoriteRouteIds.isEmpty()) emptyList() else routes.filter { it.id in favoriteRouteIds }
+    val favoriteStops = if (favoriteStopIds.isEmpty()) emptyList() else stops.filter { it.id in favoriteStopIds }
+    if (favoriteRoutes.isEmpty() && favoriteStops.isEmpty()) return emptyList()
     val seen = HashSet<String>()
     return alerts.mapNotNull { alert ->
         val key = alertKey(alert)
         if (key in alreadyNotified || !seen.add(key)) return@mapNotNull null
-        val matched = favoriteRoutes.filter { routeAffectedByAlert(it, alert) }
-        if (matched.isEmpty()) return@mapNotNull null
-        val labels = matched.map { it.shortName.ifBlank { it.id } }.distinct()
-        val title = if (labels.size == 1) {
-            "Service alert: Route ${labels[0]}"
+        val matchedRoutes = if (favoriteRoutes.isEmpty()) {
+            emptyList()
         } else {
-            "Service alert: Routes ${labels.joinToString(", ")}"
+            favoriteRoutes.filter { routeAffectedByAlert(it, alert) }
+        }
+        val matchedStops = if (favoriteStops.isEmpty()) {
+            emptyList()
+        } else {
+            favoriteStops.filter { it.id in alert.stopIds }
+        }
+        if (matchedRoutes.isEmpty() && matchedStops.isEmpty()) return@mapNotNull null
+        val title = when {
+            matchedRoutes.isNotEmpty() -> {
+                val labels = matchedRoutes.map { it.shortName.ifBlank { it.id } }.distinct()
+                if (labels.size == 1) {
+                    "Service alert: Route ${labels[0]}"
+                } else {
+                    "Service alert: Routes ${labels.joinToString(", ")}"
+                }
+            }
+            matchedStops.size == 1 -> "Service alert: Stop ${stopLabel(matchedStops[0])}"
+            else -> "Service alert: Stops ${matchedStops.map(::stopLabel).distinct().joinToString(", ")}"
         }
         val message = listOf(alert.header, alert.description)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
             .joinToString(" — ")
-            .ifBlank { "A service alert affects your favourite route." }
+            .ifBlank {
+                if (matchedRoutes.isNotEmpty()) {
+                    "A service alert affects your favourite route."
+                } else {
+                    "A service alert affects your favourite stop."
+                }
+            }
         FavoriteAlertNotification(
             key = key,
             title = title,
             message = message,
-            routeIds = matched.mapTo(LinkedHashSet()) { it.id },
+            routeIds = matchedRoutes.mapTo(LinkedHashSet()) { it.id },
+            stopIds = matchedStops.mapTo(LinkedHashSet()) { it.id },
         )
     }
 }

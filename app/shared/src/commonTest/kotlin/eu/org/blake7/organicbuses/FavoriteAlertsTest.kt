@@ -2,6 +2,7 @@ package eu.org.blake7.organicbuses
 
 import eu.org.blake7.organicbuses.core.Route
 import eu.org.blake7.organicbuses.core.ServiceAlert
+import eu.org.blake7.organicbuses.core.Stop
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -11,6 +12,11 @@ class FavoriteAlertsTest {
         Route(id = "route-107", shortName = "107"),
         Route(id = "route-122", shortName = "122"),
         Route(id = "route-999", shortName = "999"),
+    )
+    private val stops = listOf(
+        Stop(id = "stop-107", name = "Main Street", code = "1001", lat = -40.35, lon = 175.61),
+        Stop(id = "stop-122", name = "", code = "1002", lat = -40.36, lon = 175.62),
+        Stop(id = "stop-999", name = "Other Stop", code = "1003", lat = -40.37, lon = 175.63),
     )
 
     @Test
@@ -92,6 +98,91 @@ class FavoriteAlertsTest {
                 favoriteRouteIds = setOf("other-region-route"),
             ).isEmpty(),
         )
+    }
+
+    @Test
+    fun matchesFavouriteStopsThroughPersistedStopKeys() {
+        val favorites = setOf(
+            "route-107",
+            stopFavoriteKey("stop-107"),
+            stopFavoriteKey("stop-122"),
+        )
+        val alerts = listOf(
+            ServiceAlert(
+                id = "s1",
+                header = "Stop closed",
+                description = "Use next stop",
+                stopIds = listOf("stop-107"),
+            ),
+            ServiceAlert(id = "s2", header = "Shelter works", stopIds = listOf("stop-122")),
+            ServiceAlert(id = "s3", header = "Unrelated", stopIds = listOf("stop-999")),
+        )
+
+        val notifications = favoriteAlertNotifications(
+            alerts = alerts,
+            routes = routes,
+            favoriteRouteIds = routeFavoriteIds(favorites),
+            stops = stops,
+            favoriteStopIds = stopFavoriteIds(favorites),
+        )
+
+        assertEquals(listOf("s1", "s2"), notifications.map { it.key })
+        assertEquals("Service alert: Stop Main Street", notifications[0].title)
+        assertEquals("Stop closed — Use next stop", notifications[0].message)
+        assertEquals(setOf("stop-107"), notifications[0].stopIds)
+        assertTrue(notifications[0].routeIds.isEmpty())
+        assertEquals("Service alert: Stop 1002", notifications[1].title)
+        assertEquals(setOf("stop-122"), notifications[1].stopIds)
+    }
+
+    @Test
+    fun combinesRouteAndStopMatchesUnderOneAlertAndDedupes() {
+        val alert = ServiceAlert(
+            id = "both",
+            header = "Closure",
+            description = "Avoid the stop",
+            routeIds = listOf("107"),
+            stopIds = listOf("stop-107", "stop-122"),
+        )
+        val stopsFavorites = setOf(stopFavoriteKey("stop-107"), stopFavoriteKey("stop-122"))
+
+        val first = favoriteAlertNotifications(
+            alerts = listOf(alert),
+            routes = routes,
+            favoriteRouteIds = setOf("route-107"),
+            stops = stops,
+            favoriteStopIds = stopFavoriteIds(stopsFavorites),
+        )
+        assertEquals(1, first.size)
+        assertEquals("Service alert: Route 107", first.single().title)
+        assertEquals(setOf("route-107"), first.single().routeIds)
+        assertEquals(setOf("stop-107", "stop-122"), first.single().stopIds)
+
+        val afterRestart = favoriteAlertNotifications(
+            alerts = listOf(alert),
+            routes = routes,
+            favoriteRouteIds = setOf("route-107"),
+            alreadyNotified = mergeNotifiedAlertKeys(emptyList(), listOf(first.single().key)).toSet(),
+            stops = stops,
+            favoriteStopIds = stopFavoriteIds(stopsFavorites),
+        )
+        assertTrue(afterRestart.isEmpty())
+    }
+
+    @Test
+    fun blankAlertIdsWithDifferentStopIdsDoNotCollide() {
+        val a = ServiceAlert(header = "Closure", stopIds = listOf("stop-107"))
+        val b = a.copy(stopIds = listOf("stop-122"))
+        val notifications = favoriteAlertNotifications(
+            alerts = listOf(a, b),
+            routes = emptyList(),
+            favoriteRouteIds = emptySet(),
+            stops = stops,
+            favoriteStopIds = setOf("stop-107", "stop-122"),
+        )
+        assertEquals(2, notifications.size)
+        assertTrue(notifications[0].key != notifications[1].key)
+        assertEquals(listOf("Service alert: Stop Main Street", "Service alert: Stop 1002"), notifications.map { it.title })
     }
 
     @Test

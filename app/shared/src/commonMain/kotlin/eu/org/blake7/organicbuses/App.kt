@@ -785,13 +785,17 @@ fun App(
         val notifiedFavoriteAlerts = remember {
             LinkedHashSet<String>().apply { addAll(platformLoadNotifiedAlertKeys()) }
         }
-        LaunchedEffect(activeAlerts, favoriteRouteIds, routes) {
-            if (favoriteRouteIds.isEmpty() || activeAlerts.isEmpty() || routes.isEmpty()) return@LaunchedEffect
+        LaunchedEffect(activeAlerts, favoriteRouteIds, favoriteStopIds, routes, stops) {
+            if (activeAlerts.isEmpty()) return@LaunchedEffect
+            if (favoriteRouteIds.isEmpty() && favoriteStopIds.isEmpty()) return@LaunchedEffect
+            if (routes.isEmpty() && stops.isEmpty()) return@LaunchedEffect
             val notifications = favoriteAlertNotifications(
                 alerts = activeAlerts,
                 routes = routes,
                 favoriteRouteIds = favoriteRouteIds,
                 alreadyNotified = notifiedFavoriteAlerts,
+                stops = stops,
+                favoriteStopIds = favoriteStopIds,
             )
             if (notifications.isEmpty()) return@LaunchedEffect
             for (notification in notifications) {
@@ -1208,8 +1212,11 @@ fun App(
                     departures = stopDeps,
                     favorite = stopFavoriteKey(selectedStop.id) in favorites,
                     onToggleFavorite = {
-                        favorites = toggleFavorite(favorites, stopFavoriteKey(selectedStop.id))
+                        val key = stopFavoriteKey(selectedStop.id)
+                        val adding = key !in favorites
+                        favorites = toggleFavorite(favorites, key)
                         onFavoritesChanged(favorites)
+                        if (adding) platformPrepareTripAlerts()
                     },
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
@@ -1329,8 +1336,10 @@ fun App(
                     nearbyDists = nearbyDists,
                     scheduledOnly = !liveAvailable,
                     onToggleFavorite = { id ->
+                        val adding = id !in favorites
                         favorites = toggleFavorite(favorites, id)
                         onFavoritesChanged(favorites)
+                        if (adding) platformPrepareTripAlerts()
                     },
                     onSelect = { dep ->
                         selectedRouteId = dep.route.id
