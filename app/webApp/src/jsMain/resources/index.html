@@ -14,6 +14,48 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link type="text/css" rel="stylesheet" href="styles.css">
+    <script>
+    (function () {
+      // LibreWolf/Firefox with resistFingerprinting spoofs devicePixelRatio=2 and caps WebGL
+      // MAX_TEXTURE_SIZE at 2048, making full-window physical surfaces too large for the map
+      // compositor. Lower the effective pixel ratio just enough to fit, before the app starts.
+      try {
+        window.__obWebGLBlocked = false;
+        var probe = document.createElement("canvas");
+        var gl = probe.getContext("webgl2") || probe.getContext("webgl");
+        if (!gl) {
+          window.__obWebGLBlocked = true;
+          window.addEventListener("DOMContentLoaded", function () {
+            var loading = document.getElementById("loading");
+            if (loading) {
+              loading.innerHTML = '<div class="fatal"><strong>WebGL is blocked</strong><br>' +
+                'Organic Buses needs WebGL for its map. In LibreWolf, allow WebGL for this site ' +
+                '(address bar icon or Settings &#8594; Privacy &#8594; WebGL) and reload.</div>';
+            }
+          });
+          return;
+        }
+        var maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
+        var maxRb = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 0;
+        var limit = Math.min(maxTex || Infinity, maxRb || Infinity);
+        var dpr = window.devicePixelRatio || 1;
+        var span = Math.max(window.innerWidth || 0, window.innerHeight || 0);
+        if (isFinite(limit) && span > 0 && span * dpr > limit) {
+          var next = Math.max(1, Math.floor((limit / span) * 100) / 100);
+          if (next < dpr) {
+            Object.defineProperty(window, "devicePixelRatio", {
+              get: function () { return next; },
+              configurable: true,
+            });
+          }
+        }
+        var lose = gl.getExtension("WEBGL_lose_context");
+        if (lose) lose.loseContext();
+      } catch (e) {
+        window.__obWebGLBlocked = false;
+      }
+    })();
+    </script>
 </head>
 <body>
 <div id="loading" aria-label="Loading Organic Buses">

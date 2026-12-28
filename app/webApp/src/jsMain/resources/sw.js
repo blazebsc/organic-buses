@@ -1,6 +1,6 @@
 // Organic Buses web app shell service worker. Network-first for app code and navigation,
 // cache-first for immutable runtime assets; works offline using the last successful load.
-const CACHE = "organic-buses-shell-v1";
+const CACHE = "organic-buses-shell-v2";
 const CORE = [
   "./",
   "./index.html",
@@ -25,7 +25,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys
+        .filter((k) => k.startsWith("organic-buses-shell-") && k !== CACHE)
+        .map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

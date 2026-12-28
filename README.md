@@ -86,7 +86,11 @@ the Kotlin Gradle plugin. Static GTFS fetches are CORS-proxied through the Worke
 
 The web app is also an installable PWA with a Web App Manifest and service worker: the app shell,
 previously loaded GTFS timetables, world catalog and alerts are cached for offline use, and an
-Install action appears in the top bar when the browser offers installation. Deploy the
+Install action appears in the top bar when the browser offers installation.
+
+LibreWolf / Firefox with `privacy.resistFingerprinting=true` is supported: the bootstrap lowers
+the effective `devicePixelRatio` when WebGL reports a 2048px texture cap, so MapLibre Compose
+can composite the map; if WebGL is blocked entirely, the loading screen explains how to allow it. Deploy the
 hosted PWA with `cd web-proxy && npx wrangler deploy` (see [web-proxy/README.md](web-proxy/README.md)).
 Public URL: https://buses.blake7.eu.org
 

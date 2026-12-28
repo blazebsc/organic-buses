@@ -18,6 +18,8 @@ import kotlin.coroutines.resume
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    val webGlBlocked: Boolean = runCatching { js("Boolean(window.__obWebGLBlocked)") as Boolean }.getOrDefault(false)
+    if (webGlBlocked) return
     // Keeps the side-effect import that registers IANA time zones with js-joda in production DCE.
     @Suppress("UNUSED_VARIABLE") val keepJsJodaTimeZone = jsJodaTz
     runCatching {
