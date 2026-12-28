@@ -21,6 +21,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Region registry and feed URLs: Organic Maps gtfs-osm-matcher `match-report.json`
 - Static timetables: each council or operator GTFS feed
 - Horizons live data: `horizons.dynamis.live/api`
+- Horizons static route stop lists (for nearby inactive lines): `goconnect.org.nz` GTFS zip
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
 

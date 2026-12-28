@@ -37,6 +37,36 @@ class GtfsLoader(private val client: HttpClient = HttpClient()) {
         }
         return withContext(Dispatchers.Default) { parseGtfs(ZipArchive(bytes), today) }
     }
+
+    /** All stop ids served by each route, across every service in the feed. Used for nearby inactive lines. */
+    suspend fun loadRouteStops(
+        sourceUrl: String,
+        cacheDir: String? = null,
+        cacheKey: String? = null,
+        maxCacheAgeSeconds: Long = 12 * 3600,
+    ): Map<String, Set<String>> {
+        val cached = if (cacheDir != null && cacheKey != null) readFeedCache(cacheDir, cacheKey, maxCacheAgeSeconds) else null
+        val bytes = cached ?: fetch(sourceUrl).also { data ->
+            if (cacheDir != null && cacheKey != null) writeFeedCache(cacheDir, cacheKey, data)
+        }
+        return withContext(Dispatchers.Default) { parseRouteStops(ZipArchive(bytes)) }
+    }
+}
+
+private fun parseRouteStops(zip: ZipArchive): Map<String, Set<String>> {
+    val tripRoute = HashMap<String, String>()
+    zip.forEachCsv("trips.txt") { h, f ->
+        val tid = h.col(f, "trip_id")
+        val rid = h.col(f, "route_id")
+        if (tid.isNotEmpty() && rid.isNotEmpty()) tripRoute[tid] = rid
+    }
+    val out = HashMap<String, MutableSet<String>>()
+    zip.forEachCsv("stop_times.txt") { h, f ->
+        val rid = tripRoute[h.col(f, "trip_id")] ?: return@forEachCsv
+        val sid = h.col(f, "stop_id")
+        if (sid.isNotEmpty()) out.getOrPut(rid) { LinkedHashSet() }.add(sid)
+    }
+    return out
 }
 
 fun todayNz(): LocalDate =

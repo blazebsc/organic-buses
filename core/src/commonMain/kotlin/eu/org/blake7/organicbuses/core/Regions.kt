@@ -35,6 +35,7 @@ private data class MatchRegion(
  * can lag behind (some entries still point at old snapshots).
  */
 const val DEFAULT_LIVE_PROXY_URL = "https://organicbuses.blake7.eu.org"
+const val HORIZONS_STATIC_GTFS_URL = "https://www.goconnect.org.nz/media/vpifjqgl/hrc_gtfs_production.zip"
 
 object NzRegions {
     const val HORIZONS_ID = "newzealand-horizons"

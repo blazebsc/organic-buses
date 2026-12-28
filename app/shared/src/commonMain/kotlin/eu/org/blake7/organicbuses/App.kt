@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
+import eu.org.blake7.organicbuses.core.HORIZONS_STATIC_GTFS_URL
 import eu.org.blake7.organicbuses.core.DepartureOption
 import eu.org.blake7.organicbuses.core.Direction
 import eu.org.blake7.organicbuses.core.GtfsLoader
@@ -135,6 +136,7 @@ private val PanelBg = Color(0xF210141A)
 private val AppGreen = Color(0xFF1B8A4B)
 private val Muted = Color(0xFFAAB4BE)
 private val DividerColor = Color(0xFF1D2630)
+private const val NEARBY_ROUTE_RADIUS = 2600.0
 
 private fun parseColor(hex: String): Color = Color(hex.removePrefix("#").toLong(16) or 0xFF000000L)
 
@@ -149,13 +151,31 @@ private fun hexOf(c: Color): String {
     return "#" + h(c.red) + h(c.green) + h(c.blue)
 }
 
-private fun routeDistanceMeters(route: Route, stopsById: Map<String, Stop>, lat: Double, lon: Double): Double {
-    val stopDists = route.stopIds().mapNotNull { stopsById[it] }.map { haversineMeters(lat, lon, it.lat, it.lon) }
-    if (stopDists.isNotEmpty()) return stopDists.min()
-    val e = route.extent ?: return Double.MAX_VALUE
+private data class InactiveRoute(val route: Route, val nearestStop: Stop?, val meters: Double)
+private data class RouteNear(val stop: Stop?, val meters: Double)
+
+private fun nearestRouteStop(
+    route: Route,
+    stopsById: Map<String, Stop>,
+    stopIds: Collection<String>?,
+    lat: Double,
+    lon: Double,
+): RouteNear? {
+    var bestStop: Stop? = null
+    var bestDist = Double.MAX_VALUE
+    for (sid in stopIds ?: route.stopIds()) {
+        val st = stopsById[sid] ?: continue
+        val d = haversineMeters(lat, lon, st.lat, st.lon)
+        if (d < bestDist) {
+            bestDist = d
+            bestStop = st
+        }
+    }
+    if (bestStop != null) return RouteNear(bestStop, bestDist)
+    val e = route.extent ?: return null
     val nearLat = lat.coerceIn(e.minLat, e.maxLat)
     val nearLon = lon.coerceIn(e.minLon, e.maxLon)
-    return haversineMeters(lat, lon, nearLat, nearLon)
+    return RouteNear(null, haversineMeters(lat, lon, nearLat, nearLon))
 }
 
 private fun insideBounds(lat: Double, lon: Double, bounds: DoubleArray): Boolean =
@@ -222,6 +242,7 @@ fun App(
         var proxyUrl by remember { mutableStateOf(normalizeProxyUrl(initialProxyUrl)) }
         var regionCentre by remember { mutableStateOf<LatLon?>(null) }
         var regionBounds by remember { mutableStateOf<DoubleArray?>(null) }
+        var horizonsRouteStops by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
         var regionFitZoom by remember { mutableStateOf(12.0) }
         var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
         var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
@@ -328,6 +349,14 @@ fun App(
             loading = false
         }
 
+        LaunchedEffect(regionId) {
+            horizonsRouteStops = emptyMap()
+            if (regionId != NzRegions.HORIZONS_ID) return@LaunchedEffect
+            runCatching {
+                gtfsLoader.loadRouteStops(HORIZONS_STATIC_GTFS_URL, cacheDir = cacheDir, cacheKey = "horizons-route-stops")
+            }.onSuccess { horizonsRouteStops = it }
+        }
+
         LaunchedEffect(regionId, routes.size, proxyEnabled, proxyUrl) {
             if (routes.isEmpty()) return@LaunchedEffect
             val proxyKey = proxyRegionKey(regionId)
@@ -394,7 +423,7 @@ fun App(
             else -> "Near ${currentRegion.shortName}"
         }
         val nearby = remember(stops, reference.lat, reference.lon, regionId) {
-            stopsNear(stops, reference.lat, reference.lon, 800.0, 12, 3)
+            stopsNear(stops, reference.lat, reference.lon, NEARBY_ROUTE_RADIUS, 300, 3)
         }
         val nearbyDists = remember(nearby) { nearby.associate { it.stop.id to it.meters } }
         val selectedRoute = selectedRouteId?.let { routesById[it] }
@@ -463,18 +492,30 @@ fun App(
 
         val activeRouteIds = remember(nearbyRows) { nearbyRows.map { it.route.id }.toSet() }
         val liveRouteIds = remember(activeVehicles) { activeVehicles.map { it.routeId }.toSet() }
-        val inactiveRoutes: List<Route> = remember(routes, activeRouteIds, liveRouteIds, reference.lat, reference.lon, stopsById, regionBounds) {
-            routes.filter { r ->
-                r.id !in activeRouteIds && r.id !in liveRouteIds &&
-                    routeDistanceMeters(r, stopsById, reference.lat, reference.lon) <= 3000.0
-            }.sortedWith(compareBy({ it.shortName.lowercase() }, { it.id }))
+        val useStaticHorizonsStops = regionId == NzRegions.HORIZONS_ID && horizonsRouteStops.isNotEmpty()
+        val inactiveLines: List<InactiveRoute> = remember(
+            routes, activeRouteIds, liveRouteIds, reference.lat, reference.lon, stopsById,
+            horizonsRouteStops, useStaticHorizonsStops,
+        ) {
+            routes.mapNotNull { r ->
+                if (r.id in activeRouteIds || r.id in liveRouteIds) return@mapNotNull null
+                val ids: Collection<String>? = if (useStaticHorizonsStops) {
+                    horizonsRouteStops[r.id] ?: return@mapNotNull null
+                } else null
+                val near = nearestRouteStop(r, stopsById, ids, reference.lat, reference.lon) ?: return@mapNotNull null
+                if (near.meters > NEARBY_ROUTE_RADIUS) return@mapNotNull null
+                InactiveRoute(r, near.stop, near.meters)
+            }.sortedWith(compareBy({ it.meters }, { it.route.shortName.lowercase() }, { it.route.id }))
         }
 
-        val stopColorHex: Map<String, String> = remember(routes) {
+        val stopColorHex: Map<String, String> = remember(routes, horizonsRouteStops, regionId) {
             val m = HashMap<String, String>()
             for (r in routes) {
                 val hex = hexOf(brightColor(r.color))
-                for (sid in r.stopIds()) m.putIfAbsent(sid, hex)
+                val ids: Collection<String> = if (regionId == NzRegions.HORIZONS_ID) {
+                    horizonsRouteStops[r.id] ?: r.stopIds()
+                } else r.stopIds()
+                for (sid in ids) m.putIfAbsent(sid, hex)
             }
             m
         }
@@ -799,7 +840,7 @@ fun App(
                 )
                 else -> HomePanel(
                     rows = nearbyRows,
-                    inactiveRoutes = inactiveRoutes,
+                    inactiveRoutes = inactiveLines,
                     stopsById = stopsById,
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
@@ -1064,7 +1105,7 @@ private fun BottomPanel(
 @Composable
 private fun HomePanel(
     rows: List<DepartureOption>,
-    inactiveRoutes: List<Route>,
+    inactiveRoutes: List<InactiveRoute>,
     stopsById: Map<String, Stop>,
     favorites: Set<String>,
     loading: Boolean,
@@ -1160,8 +1201,10 @@ private fun HomePanel(
                     )
                 }
                 if (showInactive) {
-                    inactiveRoutes.forEach { r ->
-                        key("inactive-" + r.id) { InactiveRouteRow(r) { onSelectRoute(r) } }
+                    inactiveRoutes.forEach { line ->
+                        key("inactive-" + line.route.id) {
+                            InactiveRouteRow(line) { onSelectRoute(line.route) }
+                        }
                     }
                 }
             }
@@ -1170,10 +1213,14 @@ private fun HomePanel(
 }
 
 @Composable
-private fun InactiveRouteRow(route: Route, onClick: () -> Unit) {
+private fun InactiveRouteRow(line: InactiveRoute, onClick: () -> Unit) {
+    val route = line.route
     val base = parseColor(route.color)
     val bright = brightColor(route.color)
     val dest = route.directions.firstOrNull()?.title?.removePrefix("To ").orEmpty()
+    val stopText = line.nearestStop?.let {
+        "${it.name} · ${formatDistance(line.meters)} · ${walkMinutes(line.meters)} min walk"
+    } ?: route.longName.ifBlank { "No service right now" }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
             .clip(RoundedCornerShape(6.dp))
@@ -1187,7 +1234,7 @@ private fun InactiveRouteRow(route: Route, onClick: () -> Unit) {
             if (dest.isNotBlank()) {
                 Text("→ $dest", color = bright.copy(alpha = 0.85f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            Text(route.longName.ifBlank { "No service right now" }, color = Color(0xFFA7B2BD), fontSize = 12.sp)
+            Text(stopText, color = Color(0xFFA7B2BD), fontSize = 12.sp)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("–", color = bright.copy(alpha = 0.6f), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
