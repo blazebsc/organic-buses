@@ -373,16 +373,23 @@ async function fetchRideGuide(orgId) {
   return await new Promise((resolve, reject) => {
     let vps = null;
     let tus = null;
+    let frames = 0;
     let done = false;
+    let idleTimer = null;
     const finish = (err) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearTimeout(idleTimer);
       try { ws.close(); } catch {}
-      if (err) reject(err);
+      if (err && frames === 0) reject(err);
       else resolve(joinRideGuideVehicles(vps || [], tus || []));
     };
-    const timer = setTimeout(() => finish(new Error("ride guide timed out")), 6000);
+    const timer = setTimeout(() => finish(), 6000);
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => finish(), 700);
+    };
     ws.addEventListener("message", async (event) => {
       if (done) return;
       try {
@@ -392,16 +399,18 @@ async function fetchRideGuide(orgId) {
         else if (binaryBytes(raw)) bytes = binaryBytes(raw);
         else if (raw && typeof raw.arrayBuffer === "function") bytes = new Uint8Array(await raw.arrayBuffer());
         if (!bytes) return;
+        frames++;
         const parsed = parseRideGuideFeed(await inflateRaw(bytes));
         if (parsed.vps.length) vps = parsed.vps;
         if (parsed.tus.length) tus = parsed.tus;
         if (vps && tus) finish();
+        else armIdle();
       } catch (e) {
         // ignore malformed frame
       }
     });
     ws.addEventListener("error", () => finish(new Error("ride guide websocket error")));
-    ws.addEventListener("close", () => { if (!done && vps) finish(); });
+    ws.addEventListener("close", () => { if (!done && frames > 0) finish(); });
     ws.send(JSON.stringify({ organisationId: orgId, feedTypes: ["VEHICLE_POSITIONS", "TRIP_UPDATES"], encoding: "deflate-raw" }));
   });
 }
