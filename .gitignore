@@ -24,3 +24,5 @@ live-proxy/.wrangler/
 .env
 *.apk
 *.keystore
+
+dist/
