@@ -27,3 +27,12 @@ actual fun platformUpdateUrlState(
     stopId: String?,
     destinationId: String?,
 ) = Unit
+
+actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) {
+    val timer = java.util.Timer("trip-alert", true)
+    timer.schedule(object : java.util.TimerTask() {
+        override fun run() {
+            platformNotifyTripAlert(title, message)
+        }
+    }, delaySeconds.coerceAtLeast(1) * 1000L)
+}

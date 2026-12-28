@@ -37,3 +37,6 @@ expect fun platformUpdateUrlState(
     stopId: String?,
     destinationId: String?,
 )
+
+/** Schedule a local reminder notification after [delaySeconds]. */
+expect fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String)

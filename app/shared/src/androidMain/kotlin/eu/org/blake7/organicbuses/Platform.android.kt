@@ -12,6 +12,9 @@ actual fun platformPrepareTripAlerts() = Unit
 
 actual fun platformNotifyTripAlert(title: String, message: String) = TripAlertNotifier.notify(title, message)
 
+actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) =
+    TripAlertNotifier.schedule(delaySeconds, title, message)
+
 actual fun platformInstallAvailable(): Boolean = false
 
 actual fun platformPromptInstall(): Boolean = false

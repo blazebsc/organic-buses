@@ -130,5 +130,13 @@ class GoTripTest {
         assertTrue(s.minutesUntil > 60)
     }
 
+    @Test
+    fun reminderDelaySchedulesBeforeDeparture() {
+        assertEquals(300, reminderDelaySeconds("08:10", timeOfDay(8, 0)))
+        assertEquals(5, reminderDelaySeconds("08:03", timeOfDay(8, 0)))
+        assertEquals(600, reminderDelaySeconds("00:05", timeOfDay(23, 50)))
+        assertEquals(null, reminderDelaySeconds("", 0))
+    }
+
     private fun timeOfDay(h: Int, m: Int) = h * 3600 + m * 60
 }

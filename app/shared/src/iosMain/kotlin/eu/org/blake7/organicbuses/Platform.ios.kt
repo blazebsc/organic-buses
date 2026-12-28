@@ -24,3 +24,5 @@ actual fun platformUpdateUrlState(
     stopId: String?,
     destinationId: String?,
 ) = Unit
+
+actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) = Unit

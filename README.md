@@ -16,6 +16,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Optional per-region free API key entry for keyed live feeds (stored on-device, passed through the Worker)
 - Trip planner with leave-now, +30 min, +1 hr and arrive-by time options (via Transitous), selectable start stop (near you or any stop search), plus step-by-step details: walking legs, board/alight stops, times, live trip flags and an Open route action
 - GO trip guidance: live countdown to leave/board/get off/arrive (clock time for trips over an hour out), current-leg highlighting, milestones, leave-now and get-off alert banner, plus local notifications on Android (browser notifications on web where allowed)
+- Departure reminders: schedule a local reminder 5 minutes before a planned trip departs from the journey details (AlarmManager notification on Android, browser Notification on web)
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT

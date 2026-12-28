@@ -76,3 +76,11 @@ actual fun platformUpdateUrlState(
         history.replaceState(null, "", next)
     }
 }
+
+actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) {
+    runCatching {
+        platformPrepareTripAlerts()
+        val schedule: dynamic = js("(function(ms, t, m) { if (window.__obAlertTimer) clearTimeout(window.__obAlertTimer); window.__obAlertTimer = setTimeout(function() { if (window.Notification && Notification.permission === 'granted') new Notification(t, { body: m }); }, ms); })")
+        schedule(delaySeconds.coerceAtLeast(1) * 1000, title, message)
+    }
+}

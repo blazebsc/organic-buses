@@ -28,6 +28,9 @@
             android:name=".OmMapActivity"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"
             android:label="Organic Buses - OM engine" />
+        <receiver
+            android:name="eu.org.blake7.organicbuses.TripAlertReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

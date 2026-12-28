@@ -184,3 +184,15 @@ private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int): GoStatus {
         currentWindow = w,
     )
 }
+
+/**
+ * Seconds from now to schedule a reminder [leadSeconds] before the next occurrence of [startHm].
+ * Trips already within the lead window fire shortly (5 seconds); invalid times return null.
+ */
+internal fun reminderDelaySeconds(startHm: String, nowSecs: Int, leadSeconds: Int = 300): Int? {
+    val start = timeToSeconds(startHm) ?: return null
+    var target = start
+    while (target < nowSecs - 30) target += DAY_SECS
+    val delay = target - nowSecs - leadSeconds
+    return if (delay <= 0) 5 else delay
+}

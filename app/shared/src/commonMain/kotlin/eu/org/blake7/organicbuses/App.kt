@@ -1096,6 +1096,7 @@ fun App(
                     destination = destinationStop,
                     originName = originStop?.name,
                     journeys = uiJourneys,
+                    nowSecs = nowSecs,
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
                     loading = trLoading,
@@ -2254,6 +2255,7 @@ private fun JourneyPanel(
     destination: Stop,
     originName: String?,
     journeys: List<UiJourney>,
+    nowSecs: Int,
     loading: Boolean,
     customTime: Boolean,
     timeOptionsEnabled: Boolean,
@@ -2271,6 +2273,7 @@ private fun JourneyPanel(
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             val detail = selectedJourney
+            var reminderScheduled by remember(detail) { mutableStateOf(false) }
             if (detail != null) {
                 Row(
                     Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -2387,6 +2390,36 @@ private fun JourneyPanel(
                         }
                     }
                     if (idx < detail.legs.lastIndex) Rule()
+                }
+                val reminderDelay = reminderDelaySeconds(detail.startHm, nowSecs)
+                if (reminderDelay != null) {
+                    Surface(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()
+                            .clickable(enabled = !reminderScheduled) {
+                                reminderScheduled = true
+                                platformPrepareTripAlerts()
+                                platformScheduleTripAlert(
+                                    reminderDelay,
+                                    "Time to leave for ${destination.name}",
+                                    "Your trip departs at ${detail.startHm}. Open Organic Buses to start GO.",
+                                )
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (reminderScheduled) Color(0xFF16241D) else Color(0xFF1B222B),
+                    ) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                when {
+                                    reminderScheduled -> "Reminder set · departs ${detail.startHm}"
+                                    reminderDelay <= 5 -> "Remind me now · departs ${detail.startHm}"
+                                    else -> "Remind me 5 min before · departs ${detail.startHm}"
+                                },
+                                color = if (reminderScheduled) Color(0xFF7FE3A5) else Color(0xFFCFE8D9),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
                 }
                 Surface(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
