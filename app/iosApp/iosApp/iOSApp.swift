@@ -1,6 +1,8 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import WidgetKit
+import Combine
 import Shared
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -33,6 +35,13 @@ struct iOSApp: App {
                 .onOpenURL { url in
                     Platform_iosKt.doInitIosDeepLink(url: url.absoluteString)
                     composeID = UUID()
+                }
+                .onReceive(
+                    NotificationCenter.default
+                        .publisher(for: Notification.Name("OrganicBusesWidgetNeedsReload"))
+                        .receive(on: RunLoop.main)
+                ) { _ in
+                    WidgetCenter.shared.reloadAllTimelines()
                 }
         }
     }

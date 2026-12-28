@@ -13,6 +13,9 @@ targets:
     platform: iOS
     sources:
       - path: iosApp
+    dependencies:
+      - target: OrganicBusesWidgetExtension
+        embed: true
     info:
       path: iosApp/Info.plist
       properties:
@@ -30,6 +33,7 @@ targets:
         FRAMEWORK_SEARCH_PATHS:
           - "$(inherited)"
           - "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        CODE_SIGN_ENTITLEMENTS: iosApp/OrganicBuses.entitlements
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-lc++"
@@ -58,3 +62,24 @@ targets:
           fi
           cd "$SRCROOT/../.."
           ./gradlew :app:shared:embedAndSignAppleFrameworkForXcode
+  OrganicBusesWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Organic Buses Widget
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: eu.org.blake7.organicbuses.widget
+        CODE_SIGN_ENTITLEMENTS: Widget/OrganicBusesWidget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"

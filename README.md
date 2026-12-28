@@ -13,7 +13,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
 - Crowdsourced crowding: "How busy is this route?" Seats / Standing / Packed reports stored in the Worker KV (45-minute window), with crowd labels on route details and nearby departures
 - Fare information from GTFS `fare_attributes.txt` / `fare_rules.txt`: price and currency, pay-on-board vs pay-before-boarding, transfer count/default and transfer validity shown on route details
-- Android home-screen widget: shows pinned-route departures when available, otherwise nearby departures, with destination, countdown, live flag and tap-to-open; updates from the app's latest snapshot and includes a TalkBack description
+- Home-screen widgets: Android app widget and iOS WidgetKit widget (small/medium) show pinned-route departures when available, otherwise nearby departures, with destination, countdown, live flag, accessibility labels and tap-to-open; both read the latest snapshot published by the shared app
 - Native offline maps on Android/desktop/iOS: once a region loads, MapLibre `OfflineStorage` downloads its style, glyphs and tiles for the region bounds and zoom range, shows progress (`Saving map for offline use · N%`) and stores the pack (`Map saved offline · X MB`); the world region catalog is cached locally so offline relaunches restore the selected region
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips

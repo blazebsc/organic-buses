@@ -58,6 +58,11 @@ but add them under Other Linker Flags if the linker asks).
 - The app registers the `organicbuses://` URL scheme (`CFBundleURLTypes` in `project.yml`);
   `iOSApp.swift` forwards opened URLs to `initIosDeepLink` and recreates the Compose host so
   `?region=&dest=&trip=` links restore the shared trip or destination.
+- `Widget/OrganicBusesWidget.swift` is a WidgetKit extension (`OrganicBusesWidgetExtension`) that
+  reads the latest widget snapshot from the shared App Group `group.eu.org.blake7.organicbuses`.
+  Both targets carry App Group entitlements; `Platform.ios.kt` writes `title`, `subtitle` and
+  `lines` to the suite and posts `OrganicBusesWidgetNeedsReload`, which `iOSApp.swift` turns into
+  `WidgetCenter.shared.reloadAllTimelines()`.
 - Verified on the simulator: live map/home with arrivals, simulated location ("Near you" and the
   map blue dot), favourite toggle persisted in `NSUserDefaults` (`favorites = 107`), and the pinned
   route surviving a terminate/relaunch.

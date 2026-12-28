@@ -22,9 +22,9 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Crowding / occupancy | Yes | Crowdsourced Seats / Standing / Packed reports stored in Worker KV (45-minute window) | Done (crowdsourced); agency occupancy feeds not ingested |
 | Offline maps and schedules | Partial | Native MapLibre offline packs on Android/desktop/iOS; PWA shell, map and feed caches on web; cached world catalog | Done for maps/timetables; trip planning still needs network |
 | Accounts and cross-device sync | Optional account sync | No accounts, no tracking; favourites/preferences stored on-device | Intentional privacy trade-off; no cross-device sync |
-| Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Android home-screen widget shows pinned-route or nearby departures from the latest app snapshot (updates while the app refreshes departures) | Partial: Android widget done; iOS WidgetKit/Live Activities and watch apps not implemented |
+| Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Android app widget and iOS WidgetKit widget (small/medium) read the shared pinned/nearby snapshot published by the app | Partial: Android + iOS widgets done; Live Activities and watch apps not implemented |
 | Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
-| Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android handles `https://buses.blake7.eu.org` + `organicbuses://`; iOS handles `organicbuses://` | Partial: web/share links and custom scheme done; iOS universal links / AASA not configured |
+| Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android App Links for `https://buses.blake7.eu.org` verified on emulator plus `organicbuses://`; iOS handles `organicbuses://` | Partial: Android/web links and custom schemes done; iOS universal links / AASA need Apple Team ID |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
 | Languages and accessibility | Multiple languages; platform accessibility | English UI; Compose semantics labels exist but no full accessibility audit/localisation | Gap |
 
@@ -37,8 +37,8 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 
 ## Next achievable gap
 
-**iOS WidgetKit / Live Activities.** The shared widget snapshot (`WidgetSnapshot.kt`) and Android
-widget plumbing already exist; an iOS WidgetKit extension needs an App Group, a widget extension
-target in `project.yml`, and WidgetKit SwiftUI views reading the shared snapshot. Next after that
-are localisation/accessibility expansions (Android widget strings are localisable and TalkBack-ready)
-and native-free background push (requires a push backend and credentials).
+**Live Activities / watch apps and localisation/accessibility.** Widget snapshots are now shared
+across Android and iOS; Live Activities (ActivityKit) and watchOS companions are the next widget
+extensions. App-wide localisation (the UI strings are still English-only) and a full accessibility
+audit are the next cross-cutting gaps. Background push notifications while the app is closed require
+a push backend and credentials; iOS universal links require an Apple Team ID and AASA file.

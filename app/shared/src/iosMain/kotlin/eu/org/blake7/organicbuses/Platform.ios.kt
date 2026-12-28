@@ -3,6 +3,7 @@
 package eu.org.blake7.organicbuses
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSUUID
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
@@ -142,4 +143,14 @@ actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: 
     scheduleLocalNotification("organic-buses-reminder", delaySeconds.toDouble(), title, message)
 }
 
-actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) = Unit
+private const val WIDGET_APP_GROUP = "group.eu.org.blake7.organicbuses"
+private const val WIDGET_RELOAD_NOTIFICATION = "OrganicBusesWidgetNeedsReload"
+
+actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) {
+    val defaults = NSUserDefaults(suiteName = WIDGET_APP_GROUP) ?: NSUserDefaults.standardUserDefaults
+    defaults.setObject(title, "title")
+    defaults.setObject(subtitle, "subtitle")
+    defaults.setObject(lines.joinToString("\n"), "lines")
+    defaults.synchronize()
+    NSNotificationCenter.defaultCenter.postNotificationName(WIDGET_RELOAD_NOTIFICATION, null)
+}
