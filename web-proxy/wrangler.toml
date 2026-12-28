@@ -1,0 +1,11 @@
+name = "organic-buses-web"
+compatibility_date = "2026-12-28"
+workers_dev = true
+
+# Production PWA bundle, built with:
+#   ./gradlew :app:webApp:jsBrowserDistribution
+assets = { directory = "../app/webApp/build/dist/js/productionExecutable" }
+
+routes = [
+  { pattern = "buses.blake7.eu.org", custom_domain = true }
+]

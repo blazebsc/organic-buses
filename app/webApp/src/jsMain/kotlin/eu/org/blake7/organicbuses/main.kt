@@ -20,6 +20,10 @@ import kotlin.coroutines.resume
 fun main() {
     // Keeps the side-effect import that registers IANA time zones with js-joda in production DCE.
     @Suppress("UNUSED_VARIABLE") val keepJsJodaTimeZone = jsJodaTz
+    runCatching {
+        val register: dynamic = js("(function() { if ('serviceWorker' in navigator) { window.addEventListener('load', function() { navigator.serviceWorker.register('sw.js').catch(function() {}); }); } })")
+        register()
+    }
     onWasmReady {
         document.getElementById("loading")?.remove()
         document.body?.style?.setProperty("touch-action", "none")

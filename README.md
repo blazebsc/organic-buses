@@ -47,7 +47,8 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - `app/shared/` Compose Multiplatform UI and MapLibre map
 - `app/androidApp/` Android app and Organic Maps engine screen
 - `app/desktopApp/` desktop entry
-- `app/webApp/` web entry (Kotlin/JS, ES modules)
+- `app/webApp/` web entry (Kotlin/JS, ES modules, installable PWA)
+- `web-proxy/` static-assets Worker hosting the PWA at buses.blake7.eu.org
 - `app/iosApp/` iOS XcodeGen project and SwiftUI host (build on macOS)
 - `live-proxy/` optional Cloudflare Worker for live vehicle positions
 - `server/` unused Ktor scaffold
@@ -81,6 +82,11 @@ python3 -m http.server 8080 -d app/webApp/build/dist/js/productionExecutable
 Then open http://localhost:8080. The production bundle is Kotlin/JS with ES modules and
 MapLibre Compose's web runtime (Skiko WebAssembly). Web builds need Node.js/Yarn as managed by
 the Kotlin Gradle plugin. Static GTFS fetches are CORS-proxied through the Worker `/feed` endpoint.
+
+The web app is also an installable PWA with a Web App Manifest and service worker: the app shell,
+previously loaded GTFS timetables, world catalog and alerts are cached for offline use. Deploy the
+hosted PWA with `cd web-proxy && npx wrangler deploy` (see [web-proxy/README.md](web-proxy/README.md)).
+Public URL: https://buses.blake7.eu.org
 
 ### iOS
 
