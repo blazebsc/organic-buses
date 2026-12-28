@@ -34,6 +34,8 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
   agreements. The app shows fare rules/prices and does not pretend to sell tickets.
 - **Real device iOS shipping:** simulator builds and verification use x86sim on Linux; App Store /
   device distribution still needs macOS/Xcode signing and Apple developer credentials.
+- **watchOS companion:** no watchOS SDK/runtime is installed in this Linux toolchain (only the iOS
+  runtime is available), so a watch app target cannot be built or verified here yet.
 
 ## Next achievable gap
 
