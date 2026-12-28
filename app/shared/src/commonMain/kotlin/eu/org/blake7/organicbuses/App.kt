@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package eu.org.blake7.organicbuses
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -59,12 +61,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -151,6 +156,20 @@ private fun hexOf(c: Color): String {
     return "#" + h(c.red) + h(c.green) + h(c.blue)
 }
 
+private fun readableText(bg: Color): Color {
+    val lum = 0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue
+    return if (lum > 0.62f) Color(0xFF0B0F14) else Color.White
+}
+
+@Composable
+private fun appSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = Color.White,
+    checkedTrackColor = Color(0xFF1B8A4B),
+    uncheckedThumbColor = Color(0xFFAAB4BE),
+    uncheckedTrackColor = Color(0xFF2A3540),
+    uncheckedBorderColor = Color(0xFF2A3540),
+)
+
 private data class InactiveRoute(val route: Route, val nearestStop: Stop?, val meters: Double)
 private data class RouteNear(val stop: Stop?, val meters: Double)
 
@@ -202,6 +221,21 @@ private fun walkMinutes(m: Double): Int = (m / 78.0).toInt().coerceAtLeast(1)
 @Composable
 private fun Rule() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(DividerColor))
+}
+
+private fun Modifier.swipeDownToCollapse(onCollapse: () -> Unit): Modifier = pointerInput(Unit) {
+    var total = 0f
+    detectVerticalDragGestures(
+        onDragStart = { total = 0f },
+        onVerticalDrag = { change, dragAmount ->
+            total += dragAmount
+            if (total > 60f) {
+                change.consume()
+                onCollapse()
+                total = -1_000_000f
+            }
+        },
+    )
 }
 
 @Composable
@@ -700,6 +734,12 @@ fun App(
             ) {
             }
 
+            // soft top scrim so the map chrome stays readable
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp)
+                    .background(Brush.verticalGradient(listOf(Color(0xB30B0F14), Color(0x000B0F14)))),
+            )
+
             // live bus symbols projected onto the map
             val viewport = mapState.viewport
             if (viewport != null) {
@@ -719,7 +759,22 @@ fun App(
                                         (with(density) { pos.y.toPx() } - half).roundToInt(),
                                     )
                                 },
-                            ) { BusMarker(route, v.time) }
+                            ) {
+                                BusMarker(
+                                    route = route,
+                                    timeSecs = v.time,
+                                    onClick = if (route != null) {
+                                        {
+                                            selectedRouteId = route.id
+                                            selectedDirectionIdx = route.directions
+                                                .indexOfFirst { it.id == tripsById[v.tripId]?.directionId }
+                                                .coerceAtLeast(0)
+                                            selectedStopId = null
+                                            destinationStopId = null
+                                        }
+                                    } else null,
+                                )
+                            }
                         }
                     }
                 }
@@ -763,16 +818,28 @@ fun App(
             // map controls
             Column(
                 Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = bottomInset + 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MapControlButton(onClick = {
-                    val cam = mapState.cameraPosition
-                    mapState.setCameraPosition(cam.copy(zoom = (cam.zoom + 1.0).coerceAtMost(19.0)))
-                }) { Text("+", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                MapControlButton(onClick = {
-                    val cam = mapState.cameraPosition
-                    mapState.setCameraPosition(cam.copy(zoom = (cam.zoom - 1.0).coerceAtLeast(3.0)))
-                }) { Text("−", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                Surface(shape = RoundedCornerShape(22.dp), color = Color(0xCC0B0F14)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.size(44.dp).clickable {
+                                val cam = mapState.cameraPosition
+                                mapState.setCameraPosition(cam.copy(zoom = (cam.zoom + 1.0).coerceAtMost(19.0)))
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("+", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        Box(Modifier.width(22.dp).height(1.dp).background(Color(0x2EFFFFFF)))
+                        Box(
+                            Modifier.size(44.dp).clickable {
+                                val cam = mapState.cameraPosition
+                                mapState.setCameraPosition(cam.copy(zoom = (cam.zoom - 1.0).coerceAtLeast(3.0)))
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("−", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
                 MapControlButton(onClick = { recenterKey++ }) {
                     Icon(Icons.Filled.MyLocation, contentDescription = "Recenter map", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
@@ -876,6 +943,7 @@ fun App(
                     routes = routes,
                     stops = stops,
                     nearbyIds = nearby.map { it.stop.id },
+                    nearbyDists = nearbyDists,
                     onClose = { searchOpen = false },
                     onRoute = { r ->
                         selectedRouteId = r.id
@@ -940,7 +1008,7 @@ private fun RegionPickerOverlay(
     onPick: (TransitRegion) -> Unit,
 ) {
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -951,14 +1019,14 @@ private fun RegionPickerOverlay(
                 Text("Choose region", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text("Use my location", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(
                         if (hasLocation) "Nearby stops and map follow your position"
-                        else "Location unavailable — using city centre",
+                        else "Location unavailable, using city centre",
                         color = Color(0xFF7A8A99),
                         fontSize = 12.sp,
                     )
@@ -966,15 +1034,15 @@ private fun RegionPickerOverlay(
                 Switch(
                     checked = useLocation,
                     onCheckedChange = onUseLocationChange,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF35C46B)),
+                    colors = appSwitchColors(),
                 )
             }
             Rule()
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text("Live vehicle proxy (optional)", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(
                         "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
@@ -985,7 +1053,7 @@ private fun RegionPickerOverlay(
                 Switch(
                     checked = proxyEnabled,
                     onCheckedChange = onProxyEnabledChange,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF35C46B)),
+                    colors = appSwitchColors(),
                 )
             }
             if (proxyEnabled) {
@@ -1055,42 +1123,47 @@ private fun BottomPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().then(if (collapsed) Modifier else Modifier.heightIn(max = maxHeight.dp)),
+        modifier = Modifier.fillMaxWidth()
+            .then(if (collapsed) Modifier else Modifier.heightIn(max = maxHeight.dp))
+            .animateContentSize(),
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         color = PanelBg,
+        shadowElevation = 8.dp,
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            var dragTotal by remember { mutableStateOf(0f) }
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            val sheetDrag = Modifier.pointerInput(collapsed) {
+                var dragTotal = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragTotal = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragTotal += dragAmount
+                        if (!collapsed && dragTotal > 60f) {
+                            onCollapsedChange(true)
+                            dragTotal = 0f
+                        } else if (collapsed && dragTotal < -60f) {
+                            onCollapsedChange(false)
+                            dragTotal = 0f
+                        }
+                    },
+                )
+            }
             Box(
-                Modifier.fillMaxWidth()
-                    .pointerInput(collapsed) {
-                        detectVerticalDragGestures(
-                            onDragStart = { dragTotal = 0f },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                dragTotal += dragAmount
-                                if (!collapsed && dragTotal > 50f) {
-                                    onCollapsedChange(true)
-                                    dragTotal = 0f
-                                } else if (collapsed && dragTotal < -50f) {
-                                    onCollapsedChange(false)
-                                    dragTotal = 0f
-                                }
-                            },
-                        )
-                    }
+                Modifier.fillMaxWidth().then(sheetDrag)
                     .clickable { onCollapsedChange(!collapsed) }
-                    .padding(top = 10.dp, bottom = 8.dp),
+                    .padding(top = 12.dp, bottom = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.width(42.dp).height(5.dp).background(Color(0x66FFFFFF), RoundedCornerShape(3.dp)))
+                Box(Modifier.width(44.dp).height(5.dp).background(Color(0x73FFFFFF), RoundedCornerShape(3.dp)))
             }
             if (collapsed) {
                 Box(
-                    Modifier.fillMaxWidth().clickable { onCollapsedChange(false) }.padding(bottom = 14.dp),
+                    Modifier.fillMaxWidth().then(sheetDrag)
+                        .clickable { onCollapsedChange(false) }
+                        .padding(top = 4.dp, bottom = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Swipe up for details", color = Muted, fontSize = 12.sp)
+                    Text("Swipe up for nearby lines", color = Muted, fontSize = 12.sp)
                 }
             } else {
                 Column(
@@ -1124,7 +1197,9 @@ private fun HomePanel(
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Surface(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().clickable { onSearch() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth()
+                    .swipeDownToCollapse { onCollapsedChange(true) }
+                    .clickable { onSearch() },
                 shape = RoundedCornerShape(16.dp),
                 color = AppGreen,
             ) {
@@ -1189,14 +1264,17 @@ private fun HomePanel(
             }
             if (!loading && error == null && inactiveRoutes.isNotEmpty()) {
                 Box(
-                    Modifier.fillMaxWidth().clickable { showInactive = !showInactive }
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF16212B))
+                        .clickable { showInactive = !showInactive }
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (showInactive) "Hide inactive lines" else "Show inactive lines",
                         color = Color(0xFF7FD4FF),
-                        fontSize = 17.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -1222,11 +1300,11 @@ private fun InactiveRouteRow(line: InactiveRoute, onClick: () -> Unit) {
         "${it.name} · ${formatDistance(line.meters)} · ${walkMinutes(line.meters)} min walk"
     } ?: route.longName.ifBlank { "No service right now" }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(base.copy(alpha = 0.10f))
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(base.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -1255,11 +1333,11 @@ private fun NearbyRow(
     val base = parseColor(dep.route.color)
     val bright = brightColor(dep.route.color)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(6.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(base.copy(alpha = 0.20f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -1291,7 +1369,16 @@ private fun NearbyRow(
                 }
                 Text(minsText(dep.minsUntil), color = bright, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text(if (dep.live) "minutes · live" else "minutes", color = Muted, fontSize = 11.sp)
+            Text(
+                when {
+                    dep.minsUntil <= 0 && dep.live -> "due · live"
+                    dep.minsUntil <= 0 -> "due"
+                    dep.live -> "minutes · live"
+                    else -> "minutes"
+                },
+                color = Muted,
+                fontSize = 11.sp,
+            )
         }
     }
 }
@@ -1301,7 +1388,7 @@ private fun RouteBadge(route: Route, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = brightColor(route.color)) {
         Text(
             route.shortName.ifBlank { route.id },
-            color = parseColor(route.textColor),
+            color = readableText(brightColor(route.color)),
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1339,8 +1426,9 @@ private fun RouteDetailPanel(
                     Text(route.longName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
                         if (liveCount > 0) "$liveCount bus${if (liveCount == 1) "" else "es"} live" else "No buses live right now",
-                        color = Muted,
+                        color = if (liveCount > 0) Color(0xFF6FE39A) else Muted,
                         fontSize = 12.sp,
+                        fontWeight = if (liveCount > 0) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
                 IconButton(onClick = onToggleFavorite) {
@@ -1579,7 +1667,14 @@ private fun JourneyPanel(
             }
             Rule()
             when {
-                loading && journeys.isEmpty() -> Text("Finding routes...", color = Muted, modifier = Modifier.padding(16.dp))
+                loading && journeys.isEmpty() -> Row(
+                    Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(color = Color(0xFF35C46B), strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Finding routes...", color = Muted)
+                }
                 journeys.isEmpty() -> Text("No routes found to this stop right now", color = Muted, modifier = Modifier.padding(16.dp))
                 else -> journeys.forEach { j ->
                     Column(
@@ -1588,10 +1683,11 @@ private fun JourneyPanel(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             j.legs.filter { it.mode != "WALK" }.forEachIndexed { idx, leg ->
                                 if (idx > 0) Text("  →  ", color = Color.White, fontWeight = FontWeight.Bold)
-                                Surface(shape = RoundedCornerShape(6.dp), color = parseColor(leg.colorHex)) {
+                                val legBg = brightColor(leg.colorHex)
+                                Surface(shape = RoundedCornerShape(6.dp), color = legBg) {
                                     Text(
                                         leg.routeShortName,
-                                        color = parseColor(leg.textColorHex),
+                                        color = readableText(legBg),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1647,13 +1743,21 @@ private fun SearchOverlay(
     routes: List<Route>,
     stops: List<Stop>,
     nearbyIds: List<String>,
+    nearbyDists: Map<String, Double>,
     onClose: () -> Unit,
     onRoute: (Route) -> Unit,
     onDestination: (Stop) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        delay(150)
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+    }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1664,9 +1768,16 @@ private fun SearchOverlay(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
                     placeholder = { Text("Where to?", color = Color(0xFF8FA0AE)) },
                     singleLine = true,
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Text("✕", color = Color(0xFF8FA0AE), fontSize = 16.sp)
+                            }
+                        }
+                    } else null,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
@@ -1724,9 +1835,20 @@ private fun SearchOverlay(
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(s.name, color = Color.White)
-                            if (s.code.isNotBlank()) Text(s.code, color = Color(0xFF7A8A99), fontSize = 11.sp)
+                            val meta = listOfNotNull(
+                                s.code.takeIf { it.isNotBlank() },
+                                nearbyDists[s.id]?.let { "${formatDistance(it)} · ${walkMinutes(it)} min walk" },
+                            ).joinToString(" · ")
+                            if (meta.isNotBlank()) Text(meta, color = Color(0xFF7A8A99), fontSize = 11.sp)
                         }
                     }
+                }
+                if (q.isNotEmpty() && routeHits.isEmpty() && stopHits.isEmpty()) {
+                    Text(
+                        "No routes or stops found",
+                        color = Muted,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    )
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -1753,9 +1875,9 @@ private fun isActiveVehicle(v: Vehicle): Boolean {
 }
 
 @Composable
-private fun BusMarker(route: Route?, timeSecs: Long) {
+private fun BusMarker(route: Route?, timeSecs: Long, onClick: (() -> Unit)? = null) {
     val bg = if (route != null) brightColor(route.color) else Color(0xFF5B6672)
-    val fg = if (route != null) parseColor(route.textColor) else Color.White
+    val fg = if (route != null) readableText(bg) else Color.White
     var age by remember(timeSecs) {
         mutableStateOf(if (timeSecs > 0) (epochSecondsNow() - timeSecs).coerceAtLeast(0) else -1L)
     }
@@ -1770,6 +1892,7 @@ private fun BusMarker(route: Route?, timeSecs: Long) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(28.dp)
+                .then(if (onClick != null) Modifier.clip(CircleShape).clickable(onClick = onClick) else Modifier)
                 .background(bg, CircleShape)
                 .border(2.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center,
