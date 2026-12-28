@@ -10,6 +10,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Pinned favourite routes and stops: star a route or stop to show a pinned strip on the home sheet; favourites persist across restarts on Android (`SharedPreferences`), web (`localStorage`) and iOS (`NSUserDefaults`)
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
+- Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
 - Worldwide region catalog generated from Mobility Database and Organic Maps (2,532 regions in 84 countries: 196 with keyless live vehicles, 100 with keyed live feeds and 160 with service alerts). The region picker browses by country, city and operator, with ranked global city/region/provider/country search. Static timetables, live feeds and alerts are loaded on demand.
@@ -42,6 +43,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Web CORS fallback: on Kotlin/JS, static GTFS feeds and the Horizons/Organic Maps JSON endpoints route through the Worker `/feed?url=...` endpoint, which only fetches hosts allowlisted from the catalog (`live-proxy/src/feed-hosts.js`).
 - Not covered yet: Timaru/South Canterbury (MyWay by Metro is on-demand only, no fixed routes or public GTFS) and the West Coast (no local public bus service or GTFS; only commercial coaches)
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
+- Bike share availability: CityBikes public API (`api.citybik.es`, keyless GBFS aggregator)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
 
 ## Modules

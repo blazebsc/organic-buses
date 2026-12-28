@@ -1,6 +1,6 @@
 // Organic Buses web app shell service worker. Network-first for app code and navigation,
 // cache-first for immutable runtime assets; works offline using the last successful load.
-const CACHE = "organic-buses-shell-v2";
+const CACHE = "organic-buses-shell-v3";
 const CORE = [
   "./",
   "./index.html",
@@ -54,7 +54,8 @@ self.addEventListener("fetch", (event) => {
   // Cache keyless static data and GTFS zips fetched via the Worker feed proxy for offline timetables.
   const isWorldCatalog = url.hostname === "raw.githubusercontent.com" && url.pathname.endsWith("/world-regions.json");
   const isProxyFeed = url.origin === PROXY_ORIGIN && (url.pathname === "/feed" || url.pathname === "/alerts");
-  if (isWorldCatalog || isProxyFeed) {
+  const isBikeShare = url.hostname === "api.citybik.es";
+  if (isWorldCatalog || isProxyFeed || isBikeShare) {
     event.respondWith(networkFirst(req, event));
     return;
   }

@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsWalk
@@ -84,6 +85,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.org.blake7.organicbuses.core.BikeShareApi
+import eu.org.blake7.organicbuses.core.BikeStation
 import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
 import eu.org.blake7.organicbuses.core.HORIZONS_STATIC_GTFS_URL
 import eu.org.blake7.organicbuses.core.DepartureOption
@@ -125,6 +128,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonPrimitive
@@ -187,6 +191,7 @@ private fun appSwitchColors() = SwitchDefaults.colors(
 )
 
 private data class InactiveRoute(val route: Route, val nearestStop: Stop?, val meters: Double)
+private data class NearbyBike(val station: BikeStation, val meters: Double)
 private data class RouteNear(val stop: Stop?, val meters: Double)
 
 private fun nearestRouteStop(
@@ -283,6 +288,7 @@ fun App(
         val horizons = remember { HorizonsApi() }
         val gtfsLoader = remember { GtfsLoader() }
         val transitous = remember { TransitousApi() }
+        val bikeShare = remember { BikeShareApi() }
         val deepLink = remember { platformReadDeepLink() }
         val linkedRegion = deepLink?.regionId?.takeIf { it.isNotBlank() }
         val migratedInitialRegion = when {
@@ -300,6 +306,8 @@ fun App(
         var trLoading by remember { mutableStateOf(false) }
         var journeyTimeOffsetMin by remember { mutableStateOf(0) }
         var journeyArriveBy by remember { mutableStateOf(false) }
+        var bikeNetworkName by remember { mutableStateOf<String?>(null) }
+        var bikeStations by remember { mutableStateOf<List<BikeStation>>(emptyList()) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
         var recenterKey by remember { mutableStateOf(0) }
         var sheetCollapsed by remember { mutableStateOf(false) }
@@ -602,10 +610,31 @@ fun App(
             regionId == NzRegions.HORIZONS_ID -> "Near Palmerston North city centre"
             else -> "Near ${currentRegion.shortName}"
         }
+        LaunchedEffect(regionId, reference.lat, reference.lon) {
+            bikeNetworkName = null
+            bikeStations = emptyList()
+            val network = runCatching {
+                withTimeoutOrNull(10_000) { bikeShare.networkNear(reference.lat, reference.lon) }
+            }.getOrNull() ?: return@LaunchedEffect
+            bikeNetworkName = network.name
+            while (true) {
+                val stations = runCatching {
+                    withTimeoutOrNull(10_000) { bikeShare.stations(network.id) }
+                }.getOrNull()
+                if (!stations.isNullOrEmpty()) bikeStations = stations
+                delay(60_000)
+            }
+        }
         val nearby = remember(stops, reference.lat, reference.lon, regionId) {
             stopsNear(stops, reference.lat, reference.lon, NEARBY_ROUTE_RADIUS, 300, 3)
         }
         val nearbyDists = remember(nearby) { nearby.associate { it.stop.id to it.meters } }
+        val nearbyBikes = remember(bikeStations, reference.lat, reference.lon) {
+            bikeStations.mapNotNull { st ->
+                val d = haversineMeters(reference.lat, reference.lon, st.latitude, st.longitude)
+                if (d <= 4_500.0) NearbyBike(st, d) else null
+            }.sortedBy { it.meters }.take(40)
+        }
         val selectedRoute = selectedRouteId?.let { routesById[it] }
         val selectedDirection: Direction? = selectedRoute?.let { r ->
             r.directions.getOrNull(selectedDirectionIdx) ?: r.directions.firstOrNull()
@@ -974,6 +1003,38 @@ fun App(
                         }
                     }
                 }
+                nearbyBikes.take(24).forEach { bike ->
+                    key("bike-" + bike.station.id) {
+                        val pos = mapState.screenLocationFromPosition(
+                            Position(longitude = bike.station.longitude, latitude = bike.station.latitude),
+                        )
+                        if (pos != null && pos.x.value in -30f..(mapWidthDp + 30f) && pos.y.value in -30f..(mapHeightDp + 30f)) {
+                            val free = bike.station.freeBikes
+                            Box(
+                                Modifier.offset {
+                                    val half = with(density) { 12.dp.toPx() }
+                                    IntOffset(
+                                        (with(density) { pos.x.toPx() } - half).roundToInt(),
+                                        (with(density) { pos.y.toPx() } - half).roundToInt(),
+                                    )
+                                },
+                            ) {
+                                Box(
+                                    Modifier.size(24.dp).background(Color(0xE60D2230), CircleShape)
+                                        .border(1.5.dp, if (free > 0) Color(0xFF7FD4FF) else Color(0xFF667788), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        free.toString(),
+                                        color = if (free > 0) Color(0xFF9CD8FF) else Color(0xFF9FB0BF),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // top chrome over the map
@@ -1162,6 +1223,8 @@ fun App(
                         selectedRouteId = null
                         destinationStopId = null
                     },
+                    bikeNetworkName = bikeNetworkName,
+                    nearbyBikes = nearbyBikes,
                     loading = loading,
                     error = error,
                     referenceLabel = referenceLabel,
@@ -1680,6 +1743,8 @@ private fun HomePanel(
     pinnedRoutes: List<Route>,
     pinnedStops: List<Stop>,
     onOpenStop: (Stop) -> Unit,
+    bikeNetworkName: String?,
+    nearbyBikes: List<NearbyBike>,
     loading: Boolean,
     error: String?,
     referenceLabel: String,
@@ -1693,6 +1758,7 @@ private fun HomePanel(
     onCollapsedChange: (Boolean) -> Unit,
 ) {
     var showInactive by remember { mutableStateOf(false) }
+    var showBikes by remember(bikeNetworkName) { mutableStateOf(false) }
     var keyInput by remember(keyedLiveUrl) { mutableStateOf("") }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
@@ -1887,6 +1953,75 @@ private fun HomePanel(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+            }
+            if (!loading && error == null && !bikeNetworkName.isNullOrBlank() && nearbyBikes.isNotEmpty()) {
+                val totalBikes = nearbyBikes.sumOf { it.station.freeBikes }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF10202B))
+                        .clickable { showBikes = !showBikes }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.DirectionsBike,
+                            contentDescription = null,
+                            tint = Color(0xFF7FD4FF),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Bike share · $bikeNetworkName",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                "${nearbyBikes.size} station${if (nearbyBikes.size == 1) "" else "s"} within 4.5 km · " +
+                                    "$totalBikes bike${if (totalBikes == 1) "" else "s"}",
+                                color = Muted,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        Text(
+                            if (showBikes) "Hide" else "Show",
+                            color = Color(0xFF7FD4FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (showBikes) {
+                        Spacer(Modifier.height(6.dp))
+                        nearbyBikes.take(8).forEach { bike ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(bike.station.name, color = Color.White, fontSize = 13.sp)
+                                    Text(
+                                        "${formatDistance(bike.meters)} · ${walkMinutes(bike.meters)} min walk",
+                                        color = Muted,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                                Text(
+                                    "${bike.station.freeBikes} bikes",
+                                    color = if (bike.station.freeBikes > 0) Color(0xFF7FE3A5) else Muted,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("${bike.station.emptySlots} docks", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        if (nearbyBikes.size > 8) {
+                            Text("+${nearbyBikes.size - 8} more stations", color = Muted, fontSize = 11.sp)
+                        }
+                    }
                 }
             }
             when {
