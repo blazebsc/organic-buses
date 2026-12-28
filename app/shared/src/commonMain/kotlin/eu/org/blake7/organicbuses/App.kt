@@ -782,6 +782,20 @@ fun App(
             val now = epochSecondsNow()
             alerts.filter { a -> (a.start == 0L || a.start <= now) && (a.end == 0L || a.end >= now) }
         }
+        val notifiedFavoriteAlerts = remember { HashSet<String>() }
+        LaunchedEffect(activeAlerts, favoriteRouteIds, routes) {
+            if (favoriteRouteIds.isEmpty() || activeAlerts.isEmpty() || routes.isEmpty()) return@LaunchedEffect
+            val notifications = favoriteAlertNotifications(
+                alerts = activeAlerts,
+                routes = routes,
+                favoriteRouteIds = favoriteRouteIds,
+                alreadyNotified = notifiedFavoriteAlerts,
+            )
+            for (notification in notifications) {
+                notifiedFavoriteAlerts += notification.key
+                platformNotifyTripAlert(notification.title, notification.message)
+            }
+        }
 
         val liveAvailable = currentRegion.live ||
             (currentRegion.keyLiveVehicleUrl != null && currentApiKey.isNotBlank()) ||
@@ -1224,8 +1238,10 @@ fun App(
                         },
                         favorite = route.id in favorites,
                         onToggleFavorite = {
+                            val adding = route.id !in favorites
                             favorites = toggleFavorite(favorites, route.id)
                             onFavoritesChanged(favorites)
+                            if (adding) platformPrepareTripAlerts()
                         },
                         onDirection = { selectedDirectionIdx = it },
                         onStop = { selectedStopId = it },

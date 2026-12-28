@@ -7,7 +7,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Live nearby departures with route colours, destination, stop name, walking distance and live flags
 - Swipe-down nearby sheet with active lines and an expandable inactive lines list
 - Dark map with route lines, all region stops coloured by route, and live bus markers showing seconds since last GPS ping
-- Pinned favourite routes and stops: star a route or stop to show a pinned strip on the home sheet; favourites persist across restarts on Android (`SharedPreferences`), web (`localStorage`) and iOS (`NSUserDefaults`)
+- Pinned favourite routes and stops: star a route or stop to show a pinned strip on the home sheet; favourites persist across restarts on Android (`SharedPreferences`), web (`localStorage`) and iOS (`NSUserDefaults`). Active service alerts affecting a favourite route trigger a local notification (Android/browser where notifications are allowed)
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
@@ -124,4 +124,4 @@ MIT, see [LICENSE](LICENSE).
 ## External blockers
 
 - **Fare payment processing:** purchasing/paying fares requires agency payment provider APIs, credentials and agreements; the app currently shows GTFS fare rules/prices only.
-- **macOS-only iOS verification:** Kotlin iOS targets compile on Linux (`:app:shared:compileKotlinIosSimulatorArm64`), but framework linking (`linkDebugFrameworkIosSimulatorArm64`) is skipped without macOS/Xcode, and the Swift host (`app/iosApp/iosApp/ContentView.swift` with CoreLocation) still needs a real Xcode build/run to verify.
+- **iOS build tooling:** verified on the x86sim iPhone 17 simulator via `x86sim tool xcodebuild`; a real device build still needs Xcode/macOS with signing.
