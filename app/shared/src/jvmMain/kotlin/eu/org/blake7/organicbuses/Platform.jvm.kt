@@ -31,8 +31,6 @@ actual fun platformInstallAvailable(): Boolean = false
 
 actual fun platformPromptInstall(): Boolean = false
 
-actual fun platformHasOrganicMaps(): Boolean = false
-
 actual fun platformReadDeepLink(): InitialDeepLink? = null
 
 actual fun platformUpdateUrlState(

@@ -14,13 +14,10 @@ dependencies {
     implementation(project(":app:shared"))
     implementation(libs.androidx.core.ktx)
 
-    implementation("app.organicmaps.sdk:sdk:0.0.0-sdk-check")
-    implementation("app.organicmaps.sdk:maps-world:0.0.0-sdk-check")
     // MapLibre 0.20 needs its native runtime + render backend declared explicitly
     runtimeOnly("org.maplibre.nativeffi:maplibre-native-ffi-android:0.202610.0")
     runtimeOnly("org.maplibre.compose:maplibre-compose-runtime-opengl-android:0.20.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    implementation("androidx.appcompat:appcompat:1.7.1")
 
     implementation(libs.androidx.activity.compose)
 
@@ -50,7 +47,7 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
     androidResources {
-        noCompress += listOf("png", "mwm", "ttf", "packed_polygons.bin")
+        noCompress += "png"
     }
     buildTypes {
         release {

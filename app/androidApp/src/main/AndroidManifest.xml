@@ -35,11 +35,6 @@
                 <data android:scheme="organicbuses" />
             </intent-filter>
         </activity>
-        <activity
-            android:exported="true"
-            android:name=".OmMapActivity"
-            android:theme="@style/Theme.AppCompat.Light.NoActionBar"
-            android:label="Organic Buses - OM engine" />
         <receiver
             android:name=".OrganicBusesWidgetProvider"
             android:exported="false"

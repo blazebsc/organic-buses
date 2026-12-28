@@ -23,8 +23,6 @@ actual fun platformInstallAvailable(): Boolean = false
 
 actual fun platformPromptInstall(): Boolean = false
 
-actual fun platformHasOrganicMaps(): Boolean = true
-
 actual fun platformReadDeepLink(): InitialDeepLink? = androidDeepLink
 
 private var androidDeepLink: InitialDeepLink? = null

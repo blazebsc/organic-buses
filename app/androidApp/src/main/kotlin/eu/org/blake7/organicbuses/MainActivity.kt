@@ -78,11 +78,6 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putBoolean("proxy_enabled", en).putString("proxy_url", url).apply()
                 },
                 cacheDir = cacheDir.absolutePath,
-                onOpenOm = { routeId ->
-                    startActivity(
-                        android.content.Intent(this, OmMapActivity::class.java).putExtra("routeId", routeId),
-                    )
-                },
             )
         }
     }

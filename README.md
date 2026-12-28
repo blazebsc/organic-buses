@@ -11,7 +11,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
-- Crowdsourced crowding: "How busy is this route?" Seats / Standing / Packed reports stored in the Worker KV (45-minute window), with crowd labels on route details and nearby departures
+- Crowdsourced crowding: "How busy is this route?" Seats / Standing / Packed reports stored in the Worker KV (45-minute window, one vote per client per route per window; repeat taps update the same vote), with crowd labels on route details and nearby departures
 - Fare information from GTFS `fare_attributes.txt` / `fare_rules.txt`: price and currency, pay-on-board vs pay-before-boarding, transfer count/default and transfer validity shown on route details
 - Home-screen widgets: Android app widget and iOS WidgetKit widget (small/medium) show pinned-route departures when available, otherwise nearby departures, with destination, countdown, live flag, accessibility labels and tap-to-open; both read the latest snapshot published by the shared app
 - Native offline maps on Android/desktop/iOS: once a region loads, MapLibre `OfflineStorage` downloads its style, glyphs and tiles for the region bounds and zoom range, shows progress (`Saving map for offline use · N%`) and stores the pack (`Map saved offline · X MB`); the world region catalog is cached locally so offline relaunches restore the selected region
@@ -28,7 +28,6 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT
 - Optional Cloudflare Worker proxy for keyed live feeds in Auckland, Wellington and Christchurch
-- Optional Organic Maps engine screen
 - Android, desktop and web (Kotlin/JS + MapLibre Compose); iOS target and Xcode host scaffold
 
 See [docs/TRANSIT_PARITY.md](docs/TRANSIT_PARITY.md) for the feature-by-feature comparison against Transit, tracked gaps and external blockers.
@@ -58,7 +57,7 @@ See [docs/TRANSIT_PARITY.md](docs/TRANSIT_PARITY.md) for the feature-by-feature 
 
 - `core/` shared logic: APIs, GTFS parser, departures, planner, Transitous, live proxy client
 - `app/shared/` Compose Multiplatform UI and MapLibre map
-- `app/androidApp/` Android app and Organic Maps engine screen
+- `app/androidApp/` Android app (MapLibre map, widget, deep links)
 - `app/desktopApp/` desktop entry
 - `app/webApp/` web entry (Kotlin/JS, ES modules, installable PWA)
 - `web-proxy/` static-assets Worker hosting the PWA at buses.blake7.eu.org
@@ -68,15 +67,7 @@ See [docs/TRANSIT_PARITY.md](docs/TRANSIT_PARITY.md) for the feature-by-feature 
 
 ## Build
 
-Requirements: JDK 21, Android SDK, and a local Organic Maps SDK build for the Android app.
-
-The Android app uses a locally published Organic Maps SDK AAR (`0.0.0-sdk-check`). Build it from an `organicmaps` checkout placed next to this repo:
-
-```sh
-(cd ../organicmaps/android && ./gradlew -Parm64 -Px86_64 -PsdkVersion=0.0.0-sdk-check publishSdkForChecks)
-```
-
-If your checkout is elsewhere, set `ORGANIC_MAPS_SDK_REPO` or pass `-PorganicMapsSdkRepo=/path/to/repository`.
+Requirements: JDK 21 and the Android SDK.
 
 ```sh
 ./gradlew :app:androidApp:assembleDebug

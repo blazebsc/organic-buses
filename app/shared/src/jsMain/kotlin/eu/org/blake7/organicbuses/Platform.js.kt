@@ -58,8 +58,6 @@ actual fun platformPromptInstall(): Boolean {
     }.getOrDefault(false)
 }
 
-actual fun platformHasOrganicMaps(): Boolean = false
-
 actual fun platformReadDeepLink(): InitialDeepLink? = runCatching {
     parseDeepLinkUrl(js("window.location.href") as? String)
 }.getOrNull()
