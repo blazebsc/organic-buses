@@ -112,5 +112,23 @@ class GoTripTest {
         assertEquals(10 * 60, sessionRide.secondsUntil)
     }
 
+    @Test
+    fun farFutureWaitShowsClockTimeInsteadOfHugeMinutes() {
+        val tomorrow = UiJourney(
+            startHm = "06:52",
+            arriveHm = "07:46",
+            durationMin = 54,
+            live = false,
+            legs = listOf(
+                leg("WALK", "Home", "Stop", "06:52", "07:06", mins = 14),
+                leg("BUS", "Stop", "Dest", "07:10", "07:46", route = "133", mins = 36),
+            ),
+        )
+        val s = goStatus(tomorrow, timeOfDay(20, 0))
+        assertEquals(GoPhase.WAIT, s.phase)
+        assertEquals("Leave at 06:52", s.title)
+        assertTrue(s.minutesUntil > 60)
+    }
+
     private fun timeOfDay(h: Int, m: Int) = h * 3600 + m * 60
 }

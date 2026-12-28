@@ -143,21 +143,39 @@ internal fun GoModeOverlay(
                         if (status.phase == GoPhase.ARRIVED) {
                             Text("Done", color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                         } else {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    status.minutesUntil.toString(),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 34.sp,
-                                )
-                                Spacer(Modifier.width(3.dp))
-                                Text(
-                                    "min",
-                                    color = Muted,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(bottom = 6.dp),
-                                )
+                            val clock = status.currentLeg?.startHm.orEmpty()
+                            if (status.phase == GoPhase.WAIT && status.minutesUntil > 60 && clock.isNotBlank()) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        clock,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 28.sp,
+                                    )
+                                    Text(
+                                        "departs",
+                                        color = Muted,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        status.minutesUntil.toString(),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 34.sp,
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        "min",
+                                        color = Muted,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }

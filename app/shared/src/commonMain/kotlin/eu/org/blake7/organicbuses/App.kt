@@ -319,6 +319,7 @@ fun App(
         var selectedDirectionIdx by remember { mutableStateOf(0) }
         var selectedStopId by remember { mutableStateOf<String?>(null) }
         var destinationStopId by remember { mutableStateOf<String?>(null) }
+        var originStopId by remember { mutableStateOf<String?>(null) }
         var searchOpen by remember { mutableStateOf(false) }
         var showAlerts by remember { mutableStateOf(false) }
         var webInstallAvailable by remember { mutableStateOf(false) }
@@ -400,6 +401,7 @@ fun App(
             selectedRouteId = null
             selectedStopId = null
             destinationStopId = null
+            originStopId = null
             activeGoSession = null
             showAlerts = false
             journeyTimeOffsetMin = 0
@@ -560,6 +562,7 @@ fun App(
         }
         val selectedStop = selectedStopId?.let { stopsById[it] }
         val destinationStop = destinationStopId?.let { stopsById[it] }
+        val originStop = originStopId?.let { stopsById[it] }
 
         val watchedStopIds: Set<String> = remember(nearby, selectedRoute?.id, selectedDirection?.id, selectedStopId, destinationStopId) {
             val ids = HashSet<String>()
@@ -597,14 +600,20 @@ fun App(
         val nearbyRows = remember(nearby, departures) { nearbyRouteRows(nearby, departures) }
         val stopDeps: List<DepartureOption> = selectedStopId?.let { departures[it] }.orEmpty()
 
-        val journeys: List<Journey> = remember(destinationStopId, trips, routes, normalizedVehicles, nowSecs, nearby) {
+        val journeys: List<Journey> = remember(
+            destinationStopId, originStopId, trips, routes, normalizedVehicles, nowSecs, nearby,
+        ) {
             val dest = destinationStopId
             if (dest == null) emptyList()
-            else planJourneys(nearby.take(4).map { it.stop.id }, dest, trips, routesById, normalizedVehicles, nowSecs)
+            else {
+                val origins = originStopId?.let { listOf(it) } ?: nearby.take(4).map { it.stop.id }
+                planJourneys(origins, dest, trips, routesById, normalizedVehicles, nowSecs)
+            }
         }
 
         LaunchedEffect(
-            destinationStopId, regionId, reference.lat, reference.lon, journeyTimeOffsetMin, journeyArriveBy,
+            destinationStopId, originStopId, regionId, reference.lat, reference.lon, originStop?.lat, originStop?.lon,
+            journeyTimeOffsetMin, journeyArriveBy,
         ) {
             val dest = destinationStop
             trItineraries = emptyList()
@@ -612,9 +621,11 @@ fun App(
             if (dest == null || regionId == NzRegions.HORIZONS_ID) return@LaunchedEffect
             trLoading = true
             val timeIso = nowIsoUtc(journeyTimeOffsetMin)
+            val fromLat = originStop?.lat ?: reference.lat
+            val fromLon = originStop?.lon ?: reference.lon
             runCatching {
                 transitous.plan(
-                    reference.lat, reference.lon, dest.lat, dest.lon, timeIso,
+                    fromLat, fromLon, dest.lat, dest.lon, timeIso,
                     arriveBy = journeyArriveBy,
                 )
             }.onSuccess { trItineraries = it }
@@ -1039,6 +1050,7 @@ fun App(
                 }
                 destinationStop != null -> JourneyPanel(
                     destination = destinationStop,
+                    originName = originStop?.name,
                     journeys = uiJourneys,
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
@@ -1119,6 +1131,8 @@ fun App(
                     stops = stops,
                     nearbyIds = nearby.map { it.stop.id },
                     nearbyDists = nearbyDists,
+                    originName = originStop?.name,
+                    onOrigin = { stop -> originStopId = stop?.id },
                     onClose = { searchOpen = false },
                     onRoute = { r ->
                         selectedRouteId = r.id
@@ -2191,6 +2205,7 @@ private fun JourneyTimeChip(label: String, selected: Boolean, onClick: () -> Uni
 @Composable
 private fun JourneyPanel(
     destination: Stop,
+    originName: String?,
     journeys: List<UiJourney>,
     loading: Boolean,
     customTime: Boolean,
@@ -2358,7 +2373,14 @@ private fun JourneyPanel(
                     }
                     Column(Modifier.weight(1f)) {
                         Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        if (destination.code.isNotBlank()) Text("Stop ${destination.code}", color = Muted, fontSize = 12.sp)
+                        Text(
+                            if (destination.code.isNotBlank()) "Stop ${destination.code}" else "Destination",
+                            color = Muted,
+                            fontSize = 12.sp,
+                        )
+                        if (originName != null) {
+                            Text("From $originName", color = Color(0xFF7FD4FF), fontSize = 11.sp)
+                        }
                     }
                 }
                 Rule()
@@ -2475,11 +2497,14 @@ private fun SearchOverlay(
     stops: List<Stop>,
     nearbyIds: List<String>,
     nearbyDists: Map<String, Double>,
+    originName: String?,
+    onOrigin: (Stop?) -> Unit,
     onClose: () -> Unit,
     onRoute: (Route) -> Unit,
     onDestination: (Stop) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    var pickingOrigin by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
@@ -2489,6 +2514,52 @@ private fun SearchOverlay(
     }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(if (pickingOrigin) Color(0xFF1B8A4B) else Color(0xFF16212B))
+                        .clickable {
+                            pickingOrigin = !pickingOrigin
+                            query = ""
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (pickingOrigin) "Pick start stop" else "From: ${originName ?: "Near you"}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                    )
+                }
+                if (pickingOrigin || originName != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF16212B),
+                        modifier = Modifier.clickable {
+                            if (pickingOrigin) {
+                                pickingOrigin = false
+                            } else {
+                                onOrigin(null)
+                            }
+                            query = ""
+                        },
+                    ) {
+                        Text(
+                            if (pickingOrigin) "Cancel" else "Reset to near you",
+                            color = Color(0xFF7FD4FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2500,7 +2571,12 @@ private fun SearchOverlay(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                    placeholder = { Text("Where to?", color = Color(0xFF8FA0AE)) },
+                    placeholder = {
+                        Text(
+                            if (pickingOrigin) "Search start stop" else "Where to?",
+                            color = Color(0xFF8FA0AE),
+                        )
+                    },
                     singleLine = true,
                     trailingIcon = if (query.isNotEmpty()) {
                         {
@@ -2562,6 +2638,21 @@ private fun SearchOverlay(
                 }.sortedWith(compareBy({ it.second }, { it.first.shortName.lowercase() })).take(12).map { it.first }
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (pickingOrigin && (originName != null || nearbyIds.isNotEmpty())) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            onOrigin(null)
+                            pickingOrigin = false
+                            query = ""
+                            runCatching { focusRequester.requestFocus() }
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.MyLocation, contentDescription = null, tint = Color(0xFF7FD4FF), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Use near your location", color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold)
+                    }
+                }
                 if (routeHits.isNotEmpty()) {
                     Text("Routes", color = Color(0xFF8FA0AE), fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp))
                     routeHits.forEach { r ->
@@ -2583,7 +2674,16 @@ private fun SearchOverlay(
                 )
                 stopHits.forEach { s ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onDestination(s) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clickable {
+                            if (pickingOrigin) {
+                                onOrigin(s)
+                                pickingOrigin = false
+                                query = ""
+                                runCatching { focusRequester.requestFocus() }
+                            } else {
+                                onDestination(s)
+                            }
+                        }.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Filled.Place, contentDescription = null, tint = Color(0xFF8FA0AE), modifier = Modifier.size(18.dp))

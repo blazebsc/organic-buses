@@ -143,6 +143,7 @@ private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int): GoStatus {
         val first = idx == 0
         val title = when {
             secs <= 30 -> if (first) "Leave now" else "Board now"
+            secs >= 3600 && leg.startHm.isNotBlank() -> if (first) "Leave at ${leg.startHm}" else "Board at ${leg.startHm}"
             first -> "Leave in $mins min"
             else -> "Wait $mins min"
         }
