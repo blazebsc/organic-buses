@@ -1,0 +1,1466 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+package eu.org.blake7.organicbuses
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import eu.org.blake7.organicbuses.core.DepartureOption
+import eu.org.blake7.organicbuses.core.Direction
+import eu.org.blake7.organicbuses.core.GtfsLoader
+import eu.org.blake7.organicbuses.core.HorizonsApi
+import eu.org.blake7.organicbuses.core.Journey
+import eu.org.blake7.organicbuses.core.LatLon
+import eu.org.blake7.organicbuses.core.LiveProxyApi
+import eu.org.blake7.organicbuses.core.NzRegions
+import eu.org.blake7.organicbuses.core.Route
+import eu.org.blake7.organicbuses.core.Shape
+import eu.org.blake7.organicbuses.core.Stop
+import eu.org.blake7.organicbuses.core.TransitRegion
+import eu.org.blake7.organicbuses.core.TrItinerary
+import eu.org.blake7.organicbuses.core.TransitousApi
+import eu.org.blake7.organicbuses.core.Trip
+import eu.org.blake7.organicbuses.core.Vehicle
+import eu.org.blake7.organicbuses.core.departuresByStop
+import eu.org.blake7.organicbuses.core.formatTimeOfDay
+import eu.org.blake7.organicbuses.core.haversineMeters
+import eu.org.blake7.organicbuses.core.nearbyRouteRows
+import eu.org.blake7.organicbuses.core.planJourneys
+import eu.org.blake7.organicbuses.core.proxyRegionKey
+import eu.org.blake7.organicbuses.core.stopIds
+import eu.org.blake7.organicbuses.core.stopsNear
+import eu.org.blake7.organicbuses.core.timeToSeconds
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.value.LineCap
+import org.maplibre.compose.expressions.value.LineJoin
+import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.interaction.MapInteractions
+import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.style.BaseStyle
+import org.maplibre.spatialk.geojson.Feature
+import org.maplibre.spatialk.geojson.FeatureCollection
+import org.maplibre.spatialk.geojson.LineString
+import org.maplibre.spatialk.geojson.Point
+import org.maplibre.spatialk.geojson.Position
+
+private val DarkStyleUrl = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+private const val DefaultProxyUrl = "https://organic-buses-live.blakeisfruity.workers.dev"
+private val LightStyleUrl = "https://tiles.openfreemap.org/styles/liberty"
+private val FallbackLocation = LatLon(-40.3554, 175.6113)
+private val PanelBg = Color(0xF210141A)
+private val AppGreen = Color(0xFF1B8A4B)
+private val Muted = Color(0xFFAAB4BE)
+private val DividerColor = Color(0xFF1D2630)
+
+private fun parseColor(hex: String): Color = Color(hex.removePrefix("#").toLong(16) or 0xFF000000L)
+
+private fun brightColor(hex: String): Color {
+    val c = parseColor(hex)
+    fun f(x: Float) = (x + (1f - x) * 0.45f).coerceIn(0f, 1f)
+    return Color(f(c.red), f(c.green), f(c.blue), 1f)
+}
+
+private fun nowSecondsOfDay(): Int {
+    val t = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
+    return t.hour * 3600 + t.minute * 60 + t.second
+}
+
+private fun minsText(mins: Int): String = if (mins <= 0) "now" else "$mins"
+
+private fun formatDistance(m: Double): String =
+    if (m < 1000) "${(((m / 10).roundToInt()) * 10).coerceAtLeast(10)} m"
+    else "${((m / 100).roundToInt() / 10.0)} km"
+
+private fun walkMinutes(m: Double): Int = (m / 78.0).toInt().coerceAtLeast(1)
+
+@Composable
+private fun Rule() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(DividerColor))
+}
+
+@Composable
+fun App(
+    userLocation: LatLon? = null,
+    initialFavorites: Set<String> = emptySet(),
+    onFavoritesChanged: (Set<String>) -> Unit = {},
+    initialRegionId: String? = null,
+    onRegionChanged: (String) -> Unit = {},
+    initialProxyEnabled: Boolean = false,
+    initialProxyUrl: String = DefaultProxyUrl,
+    onProxyChanged: (Boolean, String) -> Unit = { _, _ -> },
+    cacheDir: String? = null,
+    onOpenOm: (String) -> Unit = {},
+) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFF35C46B),
+            background = Color(0xFF0B0F14),
+            surface = Color(0xFF10141A),
+            onBackground = Color.White,
+            onSurface = Color.White,
+        ),
+    ) {
+        val horizons = remember { HorizonsApi() }
+        val gtfsLoader = remember { GtfsLoader() }
+        val transitous = remember { TransitousApi() }
+        var regions by remember { mutableStateOf(NzRegions.builtin) }
+        var regionId by remember { mutableStateOf(initialRegionId ?: NzRegions.HORIZONS_ID) }
+        var regionAutoPicked by remember { mutableStateOf(initialRegionId != null) }
+        var regionPickerOpen by remember { mutableStateOf(false) }
+        var useLocation by remember { mutableStateOf(true) }
+        var trItineraries by remember { mutableStateOf<List<TrItinerary>>(emptyList()) }
+        var trLoading by remember { mutableStateOf(false) }
+        var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
+        var proxyUrl by remember { mutableStateOf(initialProxyUrl.ifBlank { DefaultProxyUrl }) }
+        var regionCentre by remember { mutableStateOf<LatLon?>(null) }
+        var regionBounds by remember { mutableStateOf<DoubleArray?>(null) }
+        var regionFitZoom by remember { mutableStateOf(12.0) }
+        var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
+        var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
+        var trips by remember { mutableStateOf<List<Trip>>(emptyList()) }
+        var vehicles by remember { mutableStateOf<List<Vehicle>>(emptyList()) }
+        var loading by remember { mutableStateOf(true) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var nowSecs by remember { mutableStateOf(nowSecondsOfDay()) }
+        var dark by remember { mutableStateOf(true) }
+        var favorites by remember { mutableStateOf(initialFavorites) }
+        val shapeCache = remember { mutableStateMapOf<String, Shape>() }
+
+        var selectedRouteId by remember { mutableStateOf<String?>(null) }
+        var selectedDirectionIdx by remember { mutableStateOf(0) }
+        var selectedStopId by remember { mutableStateOf<String?>(null) }
+        var destinationStopId by remember { mutableStateOf<String?>(null) }
+        var searchOpen by remember { mutableStateOf(false) }
+        var panelHeightPx by remember { mutableStateOf(0) }
+
+        val user = userLocation ?: FallbackLocation
+        val currentRegion = regions.firstOrNull { it.id == regionId } ?: NzRegions.builtin.first()
+
+        BackHandler(
+            enabled = searchOpen || regionPickerOpen || selectedStopId != null ||
+                destinationStopId != null || selectedRouteId != null,
+        ) {
+            when {
+                searchOpen -> searchOpen = false
+                regionPickerOpen -> regionPickerOpen = false
+                selectedStopId != null -> selectedStopId = null
+                destinationStopId != null -> destinationStopId = null
+                selectedRouteId != null -> selectedRouteId = null
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            regions = NzRegions.load()
+        }
+
+        LaunchedEffect(user.lat, user.lon, regions, regionAutoPicked) {
+            if (!regionAutoPicked) {
+                regionAutoPicked = true
+                val nearest = NzRegions.nearest(user.lat, user.lon, regions)
+                if (nearest != null && nearest.id != regionId) {
+                    regionId = nearest.id
+                }
+            }
+        }
+
+        LaunchedEffect(regionId) {
+            val region = regions.firstOrNull { it.id == regionId } ?: NzRegions.builtin.first()
+            routes = emptyList()
+            stops = emptyList()
+            trips = emptyList()
+            vehicles = emptyList()
+            shapeCache.clear()
+            selectedRouteId = null
+            selectedStopId = null
+            destinationStopId = null
+            selectedDirectionIdx = 0
+            loading = true
+            error = null
+            regionCentre = null
+            regionBounds = null
+            if (region.id == NzRegions.HORIZONS_ID) {
+                runCatching {
+                    val s = horizons.stops()
+                    val t = horizons.trips()
+                    val r = horizons.routes().sortedBy { it.shortName.padStart(4, '0') }
+                    stops = s
+                    trips = t
+                    routes = r
+                }.onFailure { error = it.message ?: "Could not reach horizons.dynamis.live" }
+            } else {
+                runCatching {
+                    val data = gtfsLoader.load(region.source, cacheDir = cacheDir, cacheKey = region.id)
+                    shapeCache.putAll(data.shapes)
+                    stops = data.stops
+                    trips = data.trips
+                    routes = data.routes
+                    if (data.stops.isNotEmpty()) {
+                        var minLat = Double.MAX_VALUE
+                        var maxLat = -Double.MAX_VALUE
+                        var minLon = Double.MAX_VALUE
+                        var maxLon = -Double.MAX_VALUE
+                        for (s in data.stops) {
+                            if (s.lat < minLat) minLat = s.lat
+                            if (s.lat > maxLat) maxLat = s.lat
+                            if (s.lon < minLon) minLon = s.lon
+                            if (s.lon > maxLon) maxLon = s.lon
+                        }
+                        regionBounds = doubleArrayOf(minLat, maxLat, minLon, maxLon)
+                        regionCentre = LatLon((minLat + maxLat) / 2, (minLon + maxLon) / 2)
+                        val span = max(maxLon - minLon, (maxLat - minLat) * 1.6).coerceAtLeast(0.002)
+                        regionFitZoom = (ln(360.0 / span) / ln(2.0) - 0.6).coerceIn(7.5, 14.0)
+                    }
+                    if (data.trips.isEmpty()) error = "No services running today in ${region.shortName}"
+                }.onFailure { error = it.message ?: "Could not load ${region.name}" }
+            }
+            loading = false
+        }
+
+        LaunchedEffect(regionId, routes.size, proxyEnabled, proxyUrl) {
+            if (routes.isEmpty()) return@LaunchedEffect
+            val proxyKey = proxyRegionKey(regionId)
+            val useProxy = regionId != NzRegions.HORIZONS_ID && proxyEnabled && proxyKey != null && proxyUrl.isNotBlank()
+            if (regionId != NzRegions.HORIZONS_ID && !useProxy) {
+                vehicles = emptyList()
+                return@LaunchedEffect
+            }
+            val proxyApi = if (useProxy) LiveProxyApi(proxyUrl.trim()) else null
+            while (true) {
+                runCatching {
+                    if (regionId == NzRegions.HORIZONS_ID) {
+                        coroutineScope {
+                            routes.map { r ->
+                                async { runCatching { horizons.vehicles(r.id) }.getOrDefault(emptyList()) }
+                            }.awaitAll().flatten()
+                        }
+                    } else {
+                        proxyApi!!.vehicles(proxyKey!!)
+                    }
+                }.onSuccess { vehicles = it }
+                delay(15_000)
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            while (true) {
+                nowSecs = nowSecondsOfDay()
+                delay(15_000)
+            }
+        }
+
+        LaunchedEffect(selectedRouteId, regionId) {
+            if (regionId != NzRegions.HORIZONS_ID) return@LaunchedEffect
+            val route = routes.firstOrNull { it.id == selectedRouteId } ?: return@LaunchedEffect
+            val ids = route.directions.flatMap { it.shapes }.distinct().filter { it !in shapeCache }
+            for (id in ids) {
+                runCatching { horizons.shape(id) }.getOrNull()?.let { shapeCache[id] = it }
+            }
+        }
+
+        val routesById = remember(routes) { routes.associateBy { it.id } }
+        val stopsById = remember(stops) { stops.associateBy { it.id } }
+        val tripsById = remember(trips) { trips.associateBy { it.id } }
+        val rLat = currentRegion.centerLat
+        val rLon = currentRegion.centerLon
+        val remoteCenter: LatLon? = if (rLat != null && rLon != null) LatLon(rLat, rLon) else regionCentre
+        val remoteZoom = if (rLat != null) 11.5 else regionFitZoom
+
+        val deviceLoc = userLocation
+        val insideRegion = deviceLoc != null && regionBounds?.let { rb ->
+            deviceLoc.lat in rb[0]..rb[1] && deviceLoc.lon in rb[2]..rb[3]
+        } ?: false
+        val useUser = useLocation && deviceLoc != null && (regionId == NzRegions.HORIZONS_ID || insideRegion)
+        val reference: LatLon = when {
+            useUser -> deviceLoc!!
+            regionId == NzRegions.HORIZONS_ID -> FallbackLocation
+            remoteCenter != null -> remoteCenter
+            else -> FallbackLocation
+        }
+        val referenceLabel = when {
+            useUser -> "Near you"
+            regionId == NzRegions.HORIZONS_ID -> "Near Palmerston North city centre"
+            else -> "Near ${currentRegion.shortName}"
+        }
+        val nearby = remember(stops, reference.lat, reference.lon, regionId) {
+            stopsNear(stops, reference.lat, reference.lon, 800.0, 12, 3)
+        }
+        val nearbyDists = remember(nearby) { nearby.associate { it.stop.id to it.meters } }
+        val selectedRoute = selectedRouteId?.let { routesById[it] }
+        val selectedDirection: Direction? = selectedRoute?.let { r ->
+            r.directions.getOrNull(selectedDirectionIdx) ?: r.directions.firstOrNull()
+        }
+        val selectedStop = selectedStopId?.let { stopsById[it] }
+        val destinationStop = destinationStopId?.let { stopsById[it] }
+
+        val watchedStopIds: Set<String> = remember(nearby, selectedRoute?.id, selectedDirection?.id, selectedStopId, destinationStopId) {
+            val ids = HashSet<String>()
+            nearby.forEach { ids.add(it.stop.id) }
+            selectedStopId?.let { ids.add(it) }
+            val r = selectedRoute
+            if (r != null) {
+                val dir = selectedDirection
+                (dir?.stops?.map { it.id } ?: r.stopIds()).forEach { ids.add(it) }
+            }
+            ids
+        }
+        val departures = remember(trips, routesById, vehicles, nowSecs, watchedStopIds) {
+            departuresByStop(trips, routesById, vehicles, nowSecs, stopFilter = watchedStopIds)
+        }
+        val nearbyRows = remember(nearby, departures) { nearbyRouteRows(nearby, departures) }
+        val stopDeps: List<DepartureOption> = selectedStopId?.let { departures[it] }.orEmpty()
+
+        val journeys: List<Journey> = remember(destinationStopId, trips, routes, vehicles, nowSecs, nearby) {
+            val dest = destinationStopId
+            if (dest == null) emptyList()
+            else planJourneys(nearby.take(4).map { it.stop.id }, dest, trips, routesById, vehicles, nowSecs)
+        }
+
+        LaunchedEffect(destinationStopId, regionId, reference.lat, reference.lon) {
+            val dest = destinationStop
+            trItineraries = emptyList()
+            trLoading = false
+            if (dest == null || regionId == NzRegions.HORIZONS_ID) return@LaunchedEffect
+            trLoading = true
+            runCatching { transitous.plan(reference.lat, reference.lon, dest.lat, dest.lon, nowIsoUtc()) }
+                .onSuccess { trItineraries = it }
+            trLoading = false
+        }
+        val uiJourneys: List<UiJourney> = remember(trItineraries, journeys, routesById, stopsById) {
+            if (trItineraries.isNotEmpty()) trItineraries.map { trToUi(it) }
+            else journeys.map { localToUi(it, routesById, stopsById) }
+        }
+
+        val styleUrl = if (dark) DarkStyleUrl else LightStyleUrl
+
+        val mapState = rememberMapState(
+            baseStyle = BaseStyle.Uri(styleUrl),
+            initialCameraPosition = CameraPosition(
+                center = Position(longitude = user.lon, latitude = user.lat),
+                zoom = 13.5,
+            ),
+        ) {
+            // user location dot (only when device location is really being used)
+            if (useUser && deviceLoc != null) {
+                key("user-dot") {
+                    val src = rememberGeoJsonSource(
+                        GeoJsonData.Features(
+                            Feature(geometry = Point(Position(longitude = deviceLoc.lon, latitude = deviceLoc.lat)), properties = null),
+                        ),
+                    )
+                    CircleLayer(
+                        id = "user-dot",
+                        source = src,
+                        color = const(Color(0xFF2E7DFF)),
+                        radius = const(7.dp),
+                        strokeWidth = const(3.dp),
+                        strokeColor = const(Color.White),
+                    )
+                }
+            }
+
+            if (selectedRoute != null) {
+                val color = parseColor(selectedRoute.color)
+                val shapeIds = (selectedDirection?.shapes ?: selectedRoute.directions.flatMap { it.shapes }).distinct()
+                shapeIds.forEach { sid ->
+                    val shape = shapeCache[sid] ?: return@forEach
+                    key("line-$sid") {
+                        if (shape.points.size >= 2) {
+                            val lineSource = rememberGeoJsonSource(
+                                GeoJsonData.Features(
+                                    Feature(
+                                        geometry = LineString(shape.points.map { Position(longitude = it.lon, latitude = it.lat) }),
+                                        properties = null,
+                                    ),
+                                ),
+                            )
+                            LineLayer(
+                                id = "route-line-$sid",
+                                source = lineSource,
+                                color = const(color),
+                                width = const(6.dp),
+                                opacity = const(0.95f),
+                                cap = const(LineCap.Round),
+                                join = const(LineJoin.Round),
+                            )
+                        }
+                    }
+                }
+                key("route-stops") {
+                    val stopIds = selectedDirection?.stops?.map { it.id } ?: selectedRoute.stopIds()
+                    val pts = stopIds.mapNotNull { stopsById[it] }
+                    val stopSource = rememberGeoJsonSource(
+                        GeoJsonData.Features(
+                            FeatureCollection(pts.map {
+                                Feature(geometry = Point(Position(longitude = it.lon, latitude = it.lat)), properties = null)
+                            }),
+                        ),
+                    )
+                    CircleLayer(
+                        id = "route-stops",
+                        source = stopSource,
+                        color = const(Color.White),
+                        radius = const(5.dp),
+                        strokeWidth = const(2.dp),
+                        strokeColor = const(color),
+                    )
+                }
+                key("route-vehicles") {
+                    val dirId = selectedDirection?.id
+                    val list = vehicles.filter { v ->
+                        v.routeId == selectedRoute.id && (dirId == null || tripsById[v.tripId]?.directionId == dirId)
+                    }
+                    val vSource = rememberGeoJsonSource(
+                        GeoJsonData.Features(
+                            FeatureCollection(list.map {
+                                Feature(
+                                    geometry = Point(Position(longitude = it.location.lon, latitude = it.location.lat)),
+                                    properties = null,
+                                )
+                            }),
+                        ),
+                    )
+                    CircleLayer(
+                        id = "route-vehicles",
+                        source = vSource,
+                        color = const(brightColor(selectedRoute.color)),
+                        radius = const(9.dp),
+                        strokeWidth = const(3.dp),
+                        strokeColor = const(Color.White),
+                    )
+                }
+            } else {
+                key("nearby-stops") {
+                    val pts = nearby.map { it.stop }
+                    val nearSource = rememberGeoJsonSource(
+                        GeoJsonData.Features(
+                            FeatureCollection(pts.map {
+                                Feature(geometry = Point(Position(longitude = it.lon, latitude = it.lat)), properties = null)
+                            }),
+                        ),
+                    )
+                    CircleLayer(
+                        id = "nearby-stops",
+                        source = nearSource,
+                        color = const(Color(0xFF7FD4FF)),
+                        radius = const(5.dp),
+                        strokeWidth = const(2.dp),
+                        strokeColor = const(Color.White),
+                    )
+                }
+            }
+
+            selectedStop?.let { s ->
+                key("selected-stop") {
+                    val src = rememberGeoJsonSource(
+                        GeoJsonData.Features(
+                            Feature(geometry = Point(Position(longitude = s.lon, latitude = s.lat)), properties = null),
+                        ),
+                    )
+                    CircleLayer(
+                        id = "selected-stop",
+                        source = src,
+                        color = const(Color(0x00000000)),
+                        radius = const(12.dp),
+                        strokeWidth = const(3.dp),
+                        strokeColor = const(Color(0xFFFFC107)),
+                    )
+                }
+            }
+        }
+
+        // camera behaviour
+        LaunchedEffect(selectedRouteId, selectedStopId, styleUrl, regionId, regionCentre, regionBounds, useLocation, userLocation) {
+            val stop = selectedStop
+            val route = selectedRoute
+            when {
+                stop != null -> mapState.setCameraPosition(
+                    CameraPosition(center = Position(longitude = stop.lon, latitude = stop.lat), zoom = 15.5),
+                )
+                route != null -> {
+                    val e = route.extent
+                    if (e != null) {
+                        val span = max(e.maxLon - e.minLon, (e.maxLat - e.minLat) * 1.6).coerceAtLeast(0.002)
+                        val zoom = (ln(360.0 / span) / ln(2.0) - 0.6).coerceIn(9.0, 14.5)
+                        mapState.setCameraPosition(
+                            CameraPosition(
+                                center = Position(longitude = (e.minLon + e.maxLon) / 2, latitude = (e.minLat + e.maxLat) / 2),
+                                zoom = zoom,
+                            ),
+                        )
+                    }
+                }
+                else -> {
+                    val zoom = if (useUser || regionId == NzRegions.HORIZONS_ID) 13.8 else remoteZoom
+                    mapState.setCameraPosition(
+                        CameraPosition(center = Position(longitude = reference.lon, latitude = reference.lat), zoom = zoom),
+                    )
+                }
+            }
+        }
+
+        val interactions = MapInteractions {
+            callbacks {
+                click {
+                    onEvent { event ->
+                        val pos = event.position ?: return@onEvent ClickResult.Pass
+                        val candidates: List<Stop> = if (selectedRoute != null) {
+                            val dir = selectedDirection
+                            (dir?.stops?.map { it.id } ?: selectedRoute.stopIds()).mapNotNull { stopsById[it] }
+                        } else stops
+                        val hit = candidates
+                            .map { s -> haversineMeters(pos.latitude, pos.longitude, s.lat, s.lon) to s }
+                            .filter { it.first <= 45.0 }
+                            .minByOrNull { it.first }
+                        if (hit != null) {
+                            selectedStopId = hit.second.id
+                            ClickResult.Consume
+                        } else ClickResult.Pass
+                    }
+                }
+            }
+        }
+
+        val density = LocalDensity.current
+        val bottomInset = with(density) { panelHeightPx.toDp() }
+        Box(Modifier.fillMaxSize().background(Color(0xFF0B0F14))) {
+            MaplibreMap(
+                state = mapState,
+                modifier = Modifier.fillMaxSize(),
+                viewportInsets = PaddingValues(bottom = bottomInset),
+                interactions = interactions,
+            ) {
+            }
+
+            // top chrome over the map
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
+                    val cr = regions.firstOrNull { it.id == regionId }
+                    Row(
+                        Modifier.clickable { regionPickerOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.DirectionsBus, contentDescription = null, tint = Color(0xFF35C46B), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text("Organic Buses", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text((cr?.shortName ?: "Region") + " ▾", color = Color(0xFF9FB0BF), fontSize = 10.sp)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
+                        IconButton(onClick = { dark = !dark }) {
+                            Icon(Icons.Filled.Layers, contentDescription = "Map style", tint = Color.White)
+                        }
+                    }
+                    Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
+                        Box(Modifier.clickable { onOpenOm(selectedRouteId ?: "107") }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text("OM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+            // bottom panel, docked to the bottom of the map
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { panelHeightPx = it.height }) {
+            when {
+                selectedStop != null -> StopDetailPanel(
+                    stop = selectedStop,
+                    departures = stopDeps,
+                    onBack = { selectedStopId = null },
+                    onRoute = { r ->
+                        selectedRouteId = r.id
+                        selectedDirectionIdx = 0
+                        selectedStopId = null
+                        destinationStopId = null
+                    },
+                )
+                selectedRoute != null -> {
+                    val route = selectedRoute
+                    val dirId = selectedDirection?.id
+                    val liveCount = vehicles.count { v ->
+                        v.routeId == route.id && (dirId == null || tripsById[v.tripId]?.directionId == dirId)
+                    }
+                    RouteDetailPanel(
+                        route = route,
+                        directionIdx = selectedDirectionIdx.coerceIn(0, max(0, route.directions.size - 1)),
+                        liveCount = liveCount,
+                        departures = departures.values.flatten().filter { it.route.id == route.id },
+                        stopsById = stopsById,
+                        favorite = route.id in favorites,
+                        onToggleFavorite = {
+                            favorites = if (route.id in favorites) favorites - route.id else favorites + route.id
+                            onFavoritesChanged(favorites)
+                        },
+                        onDirection = { selectedDirectionIdx = it },
+                        onStop = { selectedStopId = it },
+                        onBack = {
+                            selectedRouteId = null
+                            selectedStopId = null
+                        },
+                    )
+                }
+                destinationStop != null -> JourneyPanel(
+                    destination = destinationStop,
+                    journeys = uiJourneys,
+                    loading = trLoading,
+                    onBack = { destinationStopId = null },
+                    onOpen = { j ->
+                        val match = j.localRouteId?.let { routesById[it] } ?: run {
+                            val rs = j.legs.firstOrNull { it.mode != "WALK" }?.routeShortName
+                            if (rs.isNullOrBlank()) null else routes.firstOrNull { it.shortName.equals(rs, true) }
+                        }
+                        destinationStopId = null
+                        if (match != null) {
+                            selectedRouteId = match.id
+                            selectedDirectionIdx = 0
+                        }
+                    },
+                )
+                else -> HomePanel(
+                    rows = nearbyRows,
+                    stopsById = stopsById,
+                    favorites = favorites,
+                    loading = loading,
+                    error = error,
+                    referenceLabel = referenceLabel,
+                    nearbyDists = nearbyDists,
+                    scheduledOnly = regionId != NzRegions.HORIZONS_ID && vehicles.isEmpty(),
+                    onToggleFavorite = { id ->
+                        favorites = if (id in favorites) favorites - id else favorites + id
+                        onFavoritesChanged(favorites)
+                    },
+                    onSelect = { dep ->
+                        selectedRouteId = dep.route.id
+                        selectedDirectionIdx = dep.route.directions.indexOfFirst { it.id == dep.directionId }.coerceAtLeast(0)
+                        selectedStopId = null
+                        destinationStopId = null
+                    },
+                    onSearch = { searchOpen = true },
+                )
+            }
+            }
+
+            if (searchOpen) {
+                SearchOverlay(
+                    routes = routes,
+                    stops = stops,
+                    nearbyIds = nearby.map { it.stop.id },
+                    onClose = { searchOpen = false },
+                    onRoute = { r ->
+                        selectedRouteId = r.id
+                        selectedDirectionIdx = 0
+                        selectedStopId = null
+                        destinationStopId = null
+                        searchOpen = false
+                    },
+                    onDestination = { s ->
+                        destinationStopId = s.id
+                        selectedRouteId = null
+                        selectedStopId = null
+                        searchOpen = false
+                    },
+                )
+            }
+
+            if (regionPickerOpen) {
+                RegionPickerOverlay(
+                    regions = regions,
+                    currentId = regionId,
+                    useLocation = useLocation,
+                    hasLocation = userLocation != null,
+                    onUseLocationChange = { useLocation = it },
+                    proxyEnabled = proxyEnabled,
+                    proxyUrl = proxyUrl,
+                    onProxyEnabledChange = { en ->
+                        proxyEnabled = en
+                        onProxyChanged(en, proxyUrl)
+                    },
+                    onProxyUrlChange = { u ->
+                        proxyUrl = u
+                        onProxyChanged(proxyEnabled, u)
+                    },
+                    onClose = { regionPickerOpen = false },
+                    onPick = { r ->
+                        regionPickerOpen = false
+                        if (r.id != regionId) {
+                            regionId = r.id
+                            regionAutoPicked = true
+                            onRegionChanged(r.id)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegionPickerOverlay(
+    regions: List<TransitRegion>,
+    currentId: String,
+    useLocation: Boolean,
+    hasLocation: Boolean,
+    onUseLocationChange: (Boolean) -> Unit,
+    proxyEnabled: Boolean,
+    proxyUrl: String,
+    onProxyEnabledChange: (Boolean) -> Unit,
+    onProxyUrlChange: (String) -> Unit,
+    onClose: () -> Unit,
+    onPick: (TransitRegion) -> Unit,
+) {
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Text("Choose region", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Use my location", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (hasLocation) "Nearby stops and map follow your position"
+                        else "Location unavailable — using city centre",
+                        color = Color(0xFF7A8A99),
+                        fontSize = 12.sp,
+                    )
+                }
+                Switch(
+                    checked = useLocation,
+                    onCheckedChange = onUseLocationChange,
+                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF35C46B)),
+                )
+            }
+            Rule()
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Live vehicle proxy (optional)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
+                        color = Color(0xFF7A8A99),
+                        fontSize = 12.sp,
+                    )
+                }
+                Switch(
+                    checked = proxyEnabled,
+                    onCheckedChange = onProxyEnabledChange,
+                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF35C46B)),
+                )
+            }
+            if (proxyEnabled) {
+                OutlinedTextField(
+                    value = proxyUrl,
+                    onValueChange = onProxyUrlChange,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    singleLine = true,
+                    placeholder = { Text("https://your-worker.workers.dev", color = Color(0xFF8FA0AE)) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = AppGreen,
+                        unfocusedBorderColor = Color(0xFF2A3540),
+                        cursorColor = AppGreen,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                )
+            }
+            Rule()
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                regions.forEach { r ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(r) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                r.name,
+                                color = Color.White,
+                                fontWeight = if (r.id == currentId) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            Text(
+                                if (r.live) "Live buses · timetables" else "Timetables only",
+                                color = if (r.live) Color(0xFF35C46B) else Color(0xFF7A8A99),
+                                fontSize = 12.sp,
+                            )
+                        }
+                        if (r.id == currentId) Text("✓", color = Color(0xFF35C46B), fontSize = 18.sp)
+                    }
+                    Rule()
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomPanel(
+    maxHeight: Int = 600,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight.dp),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        color = PanelBg,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun HomePanel(
+    rows: List<DepartureOption>,
+    stopsById: Map<String, Stop>,
+    favorites: Set<String>,
+    loading: Boolean,
+    error: String?,
+    referenceLabel: String,
+    nearbyDists: Map<String, Double>,
+    scheduledOnly: Boolean,
+    onToggleFavorite: (String) -> Unit,
+    onSelect: (DepartureOption) -> Unit,
+    onSearch: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        BottomPanel {
+            Surface(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().clickable { onSearch() },
+                shape = RoundedCornerShape(16.dp),
+                color = AppGreen,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Where to?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Icon(Icons.Filled.Star, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
+                }
+            }
+            if (!loading && error == null) {
+                Text(
+                    "$referenceLabel · walking distance shown",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                if (scheduledOnly) {
+                    Text(
+                        "Live vehicle map not published here · trip planner uses realtime where available",
+                        color = Color(0xFFE0A85C),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            when {
+                error != null -> Text(
+                    error,
+                    color = Color(0xFFEF9A9A),
+                    modifier = Modifier.padding(16.dp),
+                )
+                loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFF35C46B))
+                }
+                rows.isEmpty() -> Text(
+                    "No upcoming departures nearby",
+                    color = Muted,
+                    modifier = Modifier.padding(16.dp),
+                )
+                else -> {
+                    val sorted = rows.sortedWith(compareBy({ it.route.id !in favorites }, { it.etaSecs }))
+                    sorted.forEach { dep ->
+                        key(dep.route.id + dep.stopId) {
+                            NearbyRow(
+                                dep = dep,
+                                stop = stopsById[dep.stopId],
+                                meters = nearbyDists[dep.stopId],
+                                favorite = dep.route.id in favorites,
+                                onToggleFavorite = { onToggleFavorite(dep.route.id) },
+                                onClick = { onSelect(dep) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NearbyRow(
+    dep: DepartureOption,
+    stop: Stop?,
+    meters: Double?,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val base = parseColor(dep.route.color)
+    val bright = brightColor(dep.route.color)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(base.copy(alpha = 0.20f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(dep.route.shortName, color = bright, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("→ ${dep.headsign}", color = bright, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                (stop?.name ?: "") + (if (meters != null) " · ${formatDistance(meters)} · ${walkMinutes(meters)} min walk" else ""),
+                color = Color(0xFFD7DEE5),
+                fontSize = 13.sp,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(28.dp)) {
+                Icon(
+                    if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = "Favourite",
+                    tint = if (favorite) bright else Color(0x66FFFFFF),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (dep.live) {
+                    Icon(
+                        Icons.Filled.Sensors,
+                        contentDescription = "Live",
+                        tint = bright,
+                        modifier = Modifier.size(16.dp).padding(end = 2.dp),
+                    )
+                }
+                Text(minsText(dep.minsUntil), color = bright, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text(if (dep.live) "minutes · live" else "minutes", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun RouteBadge(route: Route, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = parseColor(route.color)) {
+        Text(
+            route.shortName.ifBlank { route.id },
+            color = parseColor(route.textColor),
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun RouteDetailPanel(
+    route: Route,
+    directionIdx: Int,
+    liveCount: Int,
+    departures: List<DepartureOption>,
+    stopsById: Map<String, Stop>,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onDirection: (Int) -> Unit,
+    onStop: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        BottomPanel {
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Text(route.shortName, color = brightColor(route.color), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(route.longName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        if (liveCount > 0) "$liveCount bus${if (liveCount == 1) "" else "es"} live" else "No buses live right now",
+                        color = Muted,
+                        fontSize = 12.sp,
+                    )
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = "Favourite",
+                        tint = if (favorite) brightColor(route.color) else Color(0x88FFFFFF),
+                    )
+                }
+            }
+            if (route.directions.size > 1) {
+                LazyRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(route.directions.size) { i ->
+                        val selected = i == directionIdx
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) brightColor(route.color).copy(alpha = 0.22f) else Color(0xFF1B222B),
+                            modifier = Modifier.clickable { onDirection(i) },
+                        ) {
+                            Text(
+                                route.directions[i].title.ifBlank { "Direction ${i + 1}" },
+                                color = if (selected) brightColor(route.color) else Color(0xFFC9D3DC),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            val dir = route.directions.getOrNull(directionIdx)
+            val stopIds = dir?.stops?.map { it.id }.orEmpty()
+            stopIds.forEachIndexed { i, sid ->
+                val stop = stopsById[sid] ?: return@forEachIndexed
+                val next = departures.firstOrNull { it.stopId == sid && it.directionId == dir?.id }
+                Row(
+                    Modifier.fillMaxWidth().clickable { onStop(sid) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text((i + 1).toString(), color = Color(0xFF7A8A99), fontSize = 12.sp, modifier = Modifier.width(24.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stop.name, color = Color.White, fontSize = 15.sp)
+                        if (stop.code.isNotBlank()) Text(stop.code, color = Color(0xFF7A8A99), fontSize = 11.sp)
+                    }
+                    if (next != null) {
+                        Text(
+                            if (next.minsUntil <= 0) "now" else "${next.minsUntil} min",
+                            color = brightColor(route.color),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                Rule()
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopDetailPanel(
+    stop: Stop,
+    departures: List<DepartureOption>,
+    onBack: () -> Unit,
+    onRoute: (Route) -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        BottomPanel {
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stop.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    if (stop.code.isNotBlank()) Text("Stop ${stop.code}", color = Muted, fontSize = 12.sp)
+                }
+            }
+            Rule()
+            if (departures.isEmpty()) {
+                Text("No departures in the next 3 hours", color = Muted, modifier = Modifier.padding(16.dp))
+            } else {
+                departures.take(14).forEach { dep ->
+                    val bright = brightColor(dep.route.color)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onRoute(dep.route) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RouteBadge(dep.route)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("→ ${dep.headsign}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(formatTimeOfDay(dep.etaSecs), color = Muted, fontSize = 12.sp)
+                        }
+                        if (dep.live) {
+                            Icon(
+                                Icons.Filled.Sensors,
+                                contentDescription = "Live",
+                                tint = bright,
+                                modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                            )
+                        }
+                        Text(minsText(dep.minsUntil), color = bright, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                    }
+                    Rule()
+                }
+            }
+        }
+    }
+}
+
+private data class UiLeg(
+    val mode: String,
+    val routeShortName: String,
+    val headsign: String,
+    val colorHex: String,
+    val textColorHex: String,
+    val fromName: String,
+    val toName: String,
+    val startHm: String,
+    val endHm: String,
+    val durationMin: Int,
+    val realTime: Boolean,
+)
+
+private data class UiJourney(
+    val startHm: String,
+    val arriveHm: String,
+    val durationMin: Int,
+    val live: Boolean,
+    val legs: List<UiLeg>,
+    val localRouteId: String? = null,
+)
+
+private fun localToUi(j: Journey, routesById: Map<String, Route>, stopsById: Map<String, Stop>): UiJourney {
+    val legs = j.legs.map { leg ->
+        val r = routesById[leg.routeId]
+        UiLeg(
+            mode = "BUS",
+            routeShortName = r?.shortName?.ifBlank { r.id } ?: leg.routeId,
+            headsign = leg.headsign,
+            colorHex = r?.color ?: "1E88E5",
+            textColorHex = r?.textColor ?: "FFFFFF",
+            fromName = stopsById[leg.boardStopId]?.name ?: leg.boardStopId,
+            toName = stopsById[leg.alightStopId]?.name ?: leg.alightStopId,
+            startHm = formatTimeOfDay(leg.departSecs),
+            endHm = formatTimeOfDay(leg.arriveSecs),
+            durationMin = ((leg.arriveSecs - leg.departSecs) / 60).coerceAtLeast(1),
+            realTime = leg.live,
+        )
+    }
+    return UiJourney(
+        startHm = formatTimeOfDay(j.departSecs),
+        arriveHm = formatTimeOfDay(j.arriveSecs),
+        durationMin = ((j.arriveSecs - j.departSecs) / 60).coerceAtLeast(1),
+        live = j.live,
+        legs = legs,
+        localRouteId = j.legs.firstOrNull()?.routeId,
+    )
+}
+
+private fun trToUi(it: TrItinerary): UiJourney {
+    val legs = it.legs.map { l ->
+        val walk = l.mode.equals("WALK", true)
+        UiLeg(
+            mode = l.mode.uppercase(),
+            routeShortName = if (walk) "Walk" else (l.routeShortName ?: l.displayName ?: l.mode),
+            headsign = l.headsign ?: l.routeLongName.orEmpty(),
+            colorHex = if (walk) "455A64" else (l.routeColor ?: "1E88E5"),
+            textColorHex = if (walk) "FFFFFF" else (l.routeTextColor ?: "FFFFFF"),
+            fromName = l.from?.name.orEmpty(),
+            toName = l.to?.name.orEmpty(),
+            startHm = localHm(l.startTime),
+            endHm = localHm(l.endTime),
+            durationMin = (l.duration / 60).coerceAtLeast(1),
+            realTime = l.realTime,
+        )
+    }
+    return UiJourney(
+        startHm = localHm(it.startTime),
+        arriveHm = localHm(it.endTime),
+        durationMin = (it.duration / 60).coerceAtLeast(1),
+        live = it.legs.any { l -> l.realTime },
+        legs = legs,
+    )
+}
+
+private fun localHm(iso: String): String {
+    if (iso.isBlank()) return ""
+    return try {
+        val t = kotlin.time.Instant.parse(iso).toLocalDateTime(TimeZone.of("Pacific/Auckland")).time
+        t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')
+    } catch (t: Throwable) {
+        val i = iso.indexOf('T')
+        if (i >= 0 && iso.length >= i + 6) iso.substring(i + 1, i + 6) else iso
+    }
+}
+
+private fun nowIsoUtc(): String {
+    val s = Clock.System.now().toString()
+    val base = s.substringBefore('.')
+    return if (base.endsWith("Z")) base else base + "Z"
+}
+
+@Composable
+private fun JourneyPanel(
+    destination: Stop,
+    journeys: List<UiJourney>,
+    loading: Boolean,
+    onBack: () -> Unit,
+    onOpen: (UiJourney) -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        BottomPanel {
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    if (destination.code.isNotBlank()) Text("Stop ${destination.code}", color = Muted, fontSize = 12.sp)
+                }
+            }
+            Rule()
+            when {
+                loading && journeys.isEmpty() -> Text("Finding routes...", color = Muted, modifier = Modifier.padding(16.dp))
+                journeys.isEmpty() -> Text("No routes found to this stop right now", color = Muted, modifier = Modifier.padding(16.dp))
+                else -> journeys.forEach { j ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { onOpen(j) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            j.legs.filter { it.mode != "WALK" }.forEachIndexed { idx, leg ->
+                                if (idx > 0) Text("  →  ", color = Color.White, fontWeight = FontWeight.Bold)
+                                Surface(shape = RoundedCornerShape(6.dp), color = parseColor(leg.colorHex)) {
+                                    Text(
+                                        leg.routeShortName,
+                                        color = parseColor(leg.textColorHex),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                            if (j.legs.none { it.mode != "WALK" }) {
+                                Text("Walk", color = Color(0xFFB0BEC5), fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (j.live) {
+                                Icon(
+                                    Icons.Filled.Sensors,
+                                    contentDescription = "Live",
+                                    tint = Color(0xFF35C46B),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${j.startHm} → ${j.arriveHm}",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "${j.durationMin} min",
+                                color = Color(0xFF35C46B),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                        }
+                        j.legs.forEach { leg ->
+                            val label = if (leg.mode == "WALK")
+                                "Walk ${leg.durationMin} min · ${leg.fromName} → ${leg.toName}"
+                            else
+                                "${leg.routeShortName} → ${leg.headsign} · ${leg.fromName} → ${leg.toName}"
+                            Text(label, color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                    Rule()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchOverlay(
+    routes: List<Route>,
+    stops: List<Stop>,
+    nearbyIds: List<String>,
+    onClose: () -> Unit,
+    onRoute: (Route) -> Unit,
+    onDestination: (Stop) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Where to?", color = Color(0xFF8FA0AE)) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = AppGreen,
+                        unfocusedBorderColor = Color(0xFF2A3540),
+                        cursorColor = AppGreen,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                )
+            }
+            val q = query.trim().lowercase()
+            val stopHits = remember(stops, q, nearbyIds) {
+                if (q.isEmpty()) {
+                    val byId = stops.associateBy { it.id }
+                    nearbyIds.mapNotNull { byId[it] }
+                } else {
+                    stops.filter {
+                        it.name.lowercase().contains(q) || it.code.lowercase().contains(q)
+                    }.sortedBy { it.name }.take(60)
+                }
+            }
+            val routeHits = remember(routes, q) {
+                if (q.isEmpty()) emptyList()
+                else routes.filter {
+                    it.shortName.lowercase().contains(q) || it.longName.lowercase().contains(q)
+                }.take(12)
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (routeHits.isNotEmpty()) {
+                    Text("Routes", color = Color(0xFF8FA0AE), fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp))
+                    routeHits.forEach { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onRoute(r) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RouteBadge(r)
+                            Spacer(Modifier.width(10.dp))
+                            Text(r.longName, color = Color.White)
+                        }
+                    }
+                }
+                Text(
+                    if (q.isEmpty()) "Nearby stops" else "Stops",
+                    color = Color(0xFF8FA0AE),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                )
+                stopHits.forEach { s ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onDestination(s) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Place, contentDescription = null, tint = Color(0xFF8FA0AE), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(s.name, color = Color.White)
+                            if (s.code.isNotBlank()) Text(s.code, color = Color(0xFF7A8A99), fontSize = 11.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}

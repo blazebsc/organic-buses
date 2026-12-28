@@ -1,0 +1,108 @@
+package eu.org.blake7.organicbuses
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.content.ContextCompat
+import eu.org.blake7.organicbuses.core.LatLon
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        setContent {
+            val context = LocalContext.current
+            val prefs = remember { context.getSharedPreferences("organic_buses", Context.MODE_PRIVATE) }
+            var favorites by remember {
+                mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet())
+            }
+            val location = rememberCurrentLocation()
+            var regionId by remember { mutableStateOf(prefs.getString("region", null)) }
+            var proxyEnabled by remember { mutableStateOf(prefs.getBoolean("proxy_enabled", false)) }
+            var proxyUrl by remember { mutableStateOf(prefs.getString("proxy_url", null) ?: "") }
+            App(
+                userLocation = location,
+                initialFavorites = favorites,
+                onFavoritesChanged = { newFav ->
+                    favorites = newFav
+                    prefs.edit().putStringSet("favorites", newFav).apply()
+                },
+                initialRegionId = regionId,
+                onRegionChanged = { id ->
+                    regionId = id
+                    prefs.edit().putString("region", id).apply()
+                },
+                initialProxyEnabled = proxyEnabled,
+                initialProxyUrl = proxyUrl,
+                onProxyChanged = { en, url ->
+                    proxyEnabled = en
+                    proxyUrl = url
+                    prefs.edit().putBoolean("proxy_enabled", en).putString("proxy_url", url).apply()
+                },
+                cacheDir = cacheDir.absolutePath,
+                onOpenOm = { routeId ->
+                    startActivity(
+                        android.content.Intent(this, OmMapActivity::class.java).putExtra("routeId", routeId),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberCurrentLocation(): LatLon? {
+    val context = LocalContext.current
+    var location by remember { mutableStateOf<LatLon?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { }
+
+    LaunchedEffect(Unit) {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (fine != PackageManager.PERMISSION_GRANTED && coarse != PackageManager.PERMISSION_GRANTED) {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        while (true) {
+            val best = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER,
+            ).mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
+                .maxByOrNull { it.time }
+            if (best != null) location = LatLon(best.latitude, best.longitude)
+            delay(10_000)
+        }
+    }
+    return location
+}
+
+@Preview
+@Composable
+fun AppAndroidPreview() {
+    App()
+}

@@ -1,0 +1,97 @@
+package eu.org.blake7.organicbuses.core
+
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** A NZ region the app can show. Horizons is live via its Dynamis API; the rest are GTFS static feeds. */
+data class TransitRegion(
+    val id: String,
+    val name: String,
+    val shortName: String,
+    val source: String,
+    val live: Boolean,
+    val centerLat: Double?,
+    val centerLon: Double?,
+)
+
+@Serializable
+private data class MatchReport(val matchedRegions: List<MatchRegion> = emptyList())
+
+@Serializable
+private data class MatchRegion(
+    val region: String = "",
+    val source: String = "",
+    val liveUpdates: Boolean = false,
+    val credit: String = "",
+)
+
+/**
+ * NZ region registry. The Organic Maps gtfs-osm-matcher publishes every region and its current GTFS
+ * source at pt.organicmaps.app/data/match-report.json — we read that at startup and fall back to the
+ * built-in list when offline. Built-in sources are the current public feed URLs; the matcher's report
+ * can lag behind (some entries still point at old snapshots).
+ */
+object NzRegions {
+    const val HORIZONS_ID = "newzealand-horizons"
+
+    val builtin: List<TransitRegion> = listOf(
+        TransitRegion(HORIZONS_ID, "Horizons (Palmerston North · Whanganui)", "Horizons", "https://horizons.dynamis.live/api", true, -40.356, 175.611),
+        TransitRegion("newzealand-auckland-transport", "Auckland Transport", "Auckland", "https://gtfs.at.govt.nz/gtfs.zip", false, -36.8485, 174.7633),
+        TransitRegion("newzealand-wellington-metlink", "Metlink (Wellington)", "Wellington", "https://static.opendata.metlink.org.nz/v1/gtfs/full.zip", false, -41.2865, 174.7762),
+        TransitRegion("newzealand-canterbury", "Metro Christchurch (Canterbury)", "Canterbury", "https://apis.metroinfo.co.nz/rti/gtfs/v1/gtfs.zip", false, -43.5321, 172.6362),
+        TransitRegion("newzealand-baybus", "Baybus (Bay of Plenty)", "Bay of Plenty", "https://data.trilliumtransit.com/gtfs/boprc-nz/boprc-nz.zip", false, -37.6878, 176.1651),
+        TransitRegion("newzealand-busit", "BusIt (Waikato)", "Waikato", "https://wrcscheduledata.blob.core.windows.net/wrcgtfs/busit-nz-public.zip", false, -37.7870, 175.2793),
+        TransitRegion("newzealand-otago", "Orbus (Otago)", "Otago", "https://www.orc.govt.nz/transit/google_transit.zip", false, -45.8788, 170.5028),
+        TransitRegion("newzealand-gobay", "goBay (Hawke's Bay)", "Hawke's Bay", "https://data.trilliumtransit.com/gtfs/hbrc-nz/hbrc-nz.zip", false, -39.4928, 176.9120),
+        TransitRegion("newzealand-taranaki", "Taranaki", "Taranaki", "https://data.trilliumtransit.com/gtfs/trc-nz/trc-nz.zip", false, -39.0556, 174.0752),
+        TransitRegion("newzealand-nelson", "eBus (Nelson)", "Nelson", "https://data.trilliumtransit.com/gtfs/nsn-nz/nsn-nz.zip", false, -41.2706, 173.2840),
+    )
+
+    suspend fun load(client: HttpClient = HttpClient()): List<TransitRegion> {
+        return try {
+            val text = client.get("https://pt.organicmaps.app/data/match-report.json").bodyAsText()
+            val report = Json { ignoreUnknownKeys = true }.decodeFromString<MatchReport>(text)
+            val byId = report.matchedRegions
+                .filter { it.region.startsWith("newzealand-") }
+                .associateBy { it.region }
+            val extras = byId.keys
+                .filter { id -> builtin.none { it.id == id } }
+                .map { id ->
+                    val m = byId.getValue(id)
+                    TransitRegion(
+                        id = id,
+                        name = prettyName(id),
+                        shortName = prettyShort(id),
+                        source = m.source,
+                        live = false,
+                        centerLat = null,
+                        centerLon = null,
+                    )
+                }
+            builtin + extras
+        } catch (t: Throwable) {
+            builtin
+        }
+    }
+
+    private fun prettyName(id: String): String =
+        id.removePrefix("newzealand-").split('-').joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } }
+
+    private fun prettyShort(id: String): String = id.removePrefix("newzealand-")
+
+    /** Nearest region to a point, among those with a known centre. */
+    fun nearest(lat: Double, lon: Double, regions: List<TransitRegion>): TransitRegion? =
+        regions.filter { it.centerLat != null && it.centerLon != null }
+            .minByOrNull { haversineMeters(lat, lon, it.centerLat!!, it.centerLon!!) }
+}
+
+/** Region key accepted by the optional live proxy Worker, or null when there is no GTFS-RT feed. */
+fun proxyRegionKey(regionId: String): String? = when (regionId) {
+    "newzealand-auckland-transport" -> "auckland"
+    "newzealand-wellington-metlink" -> "wellington"
+    "newzealand-canterbury" -> "canterbury"
+    else -> null
+}
