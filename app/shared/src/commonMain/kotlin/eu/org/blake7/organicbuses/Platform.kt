@@ -20,3 +20,20 @@ expect fun platformPromptInstall(): Boolean
 
 /** True only on builds that ship the optional Organic Maps map engine screen. */
 expect fun platformHasOrganicMaps(): Boolean
+
+/** Web deep links: ?region=...&route=...&stop=...&dest=... */
+data class InitialDeepLink(
+    val regionId: String? = null,
+    val routeId: String? = null,
+    val stopId: String? = null,
+    val destinationId: String? = null,
+)
+
+expect fun platformReadDeepLink(): InitialDeepLink?
+
+expect fun platformUpdateUrlState(
+    regionId: String?,
+    routeId: String?,
+    stopId: String?,
+    destinationId: String?,
+)

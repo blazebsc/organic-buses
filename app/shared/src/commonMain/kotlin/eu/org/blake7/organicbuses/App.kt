@@ -281,7 +281,13 @@ fun App(
         val horizons = remember { HorizonsApi() }
         val gtfsLoader = remember { GtfsLoader() }
         val transitous = remember { TransitousApi() }
-        val migratedInitialRegion = if (initialRegionId == "newzealand-otago") null else initialRegionId
+        val deepLink = remember { platformReadDeepLink() }
+        val linkedRegion = deepLink?.regionId?.takeIf { it.isNotBlank() }
+        val migratedInitialRegion = when {
+            linkedRegion != null -> linkedRegion
+            initialRegionId == "newzealand-otago" -> null
+            else -> initialRegionId
+        }
         var regions by remember { mutableStateOf(NzRegions.builtin) }
         var worldCatalogLoaded by remember { mutableStateOf(false) }
         var regionId by remember { mutableStateOf(migratedInitialRegion ?: NzRegions.HORIZONS_ID) }
@@ -320,6 +326,9 @@ fun App(
         var selectedStopId by remember { mutableStateOf<String?>(null) }
         var destinationStopId by remember { mutableStateOf<String?>(null) }
         var originStopId by remember { mutableStateOf<String?>(null) }
+        var pendingRouteId by remember { mutableStateOf(deepLink?.routeId) }
+        var pendingStopId by remember { mutableStateOf(deepLink?.stopId) }
+        var pendingDestinationId by remember { mutableStateOf(deepLink?.destinationId) }
         var searchOpen by remember { mutableStateOf(false) }
         var showAlerts by remember { mutableStateOf(false) }
         var webInstallAvailable by remember { mutableStateOf(false) }
@@ -453,6 +462,41 @@ fun App(
                 }.onFailure { error = it.message ?: "Could not load ${region.name}" }
             }
             loading = false
+        }
+
+        LaunchedEffect(routes, stops, loading, pendingRouteId, pendingStopId, pendingDestinationId) {
+            if (loading) return@LaunchedEffect
+            pendingRouteId?.let { id ->
+                val route = routes.firstOrNull { it.id == id || it.shortName.equals(id, true) }
+                if (route != null) {
+                    selectedRouteId = route.id
+                    selectedDirectionIdx = 0
+                    selectedStopId = null
+                    destinationStopId = null
+                }
+                pendingRouteId = null
+            }
+            pendingStopId?.let { id ->
+                if (stops.any { it.id == id }) {
+                    selectedStopId = id
+                    selectedRouteId = null
+                    destinationStopId = null
+                }
+                pendingStopId = null
+            }
+            pendingDestinationId?.let { id ->
+                val stop = stops.firstOrNull { it.id == id || it.name.equals(id, true) }
+                if (stop != null) {
+                    destinationStopId = stop.id
+                    selectedRouteId = null
+                    selectedStopId = null
+                }
+                pendingDestinationId = null
+            }
+        }
+
+        LaunchedEffect(regionId, selectedRouteId, selectedStopId, destinationStopId) {
+            platformUpdateUrlState(regionId, selectedRouteId, selectedStopId, destinationStopId)
         }
 
         LaunchedEffect(regionId) {
@@ -1171,6 +1215,9 @@ fun App(
                     onPick = { r ->
                         regionPickerOpen = false
                         if (r.id != regionId) {
+                            pendingRouteId = null
+                            pendingStopId = null
+                            pendingDestinationId = null
                             regionId = r.id
                             regionAutoPicked = true
                             onRegionChanged(r.id)

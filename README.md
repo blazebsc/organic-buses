@@ -90,7 +90,11 @@ Install action appears in the top bar when the browser offers installation.
 
 LibreWolf / Firefox with `privacy.resistFingerprinting=true` is supported: the bootstrap lowers
 the effective `devicePixelRatio` when WebGL reports a 2048px texture cap, so MapLibre Compose
-can composite the map; if WebGL is blocked entirely, the loading screen explains how to allow it. Deploy the
+can composite the map; if WebGL is blocked entirely, the loading screen explains how to allow it.
+
+Deep links keep the address bar shareable and restore views on load:
+`?region=<regionId>&route=<routeId|shortName>&stop=<stopId>&dest=<stopId|stopName>`
+(e.g. `?region=mdb-674&dest=750489` opens Cairns trip planning to Cairns Central Terminus). Deploy the
 hosted PWA with `cd web-proxy && npx wrangler deploy` (see [web-proxy/README.md](web-proxy/README.md)).
 Public URL: https://buses.blake7.eu.org
 

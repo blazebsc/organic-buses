@@ -44,3 +44,35 @@ actual fun platformPromptInstall(): Boolean {
 }
 
 actual fun platformHasOrganicMaps(): Boolean = false
+
+actual fun platformReadDeepLink(): InitialDeepLink? = runCatching {
+    val params: dynamic = js("new URLSearchParams(window.location.search)")
+    fun param(name: String): String? = (params.get(name) as? String)?.takeIf { it.isNotBlank() }
+    val region = param("region")
+    val route = param("route")
+    val stop = param("stop")
+    val dest = param("dest")
+    if (region == null && route == null && stop == null && dest == null) null
+    else InitialDeepLink(regionId = region, routeId = route, stopId = stop, destinationId = dest)
+}.getOrNull()
+
+actual fun platformUpdateUrlState(
+    regionId: String?,
+    routeId: String?,
+    stopId: String?,
+    destinationId: String?,
+) {
+    runCatching {
+        val params: dynamic = js("new URLSearchParams()")
+        if (regionId != null) params.set("region", regionId)
+        if (routeId != null) params.set("route", routeId)
+        if (stopId != null) params.set("stop", stopId)
+        if (destinationId != null) params.set("dest", destinationId)
+        val query = params.toString() as String
+        val path = js("window.location.pathname") as String
+        val hash = js("window.location.hash") as String
+        val next = path + (if (query.isNotEmpty()) "?" + query else "") + hash
+        val history: dynamic = js("window.history")
+        history.replaceState(null, "", next)
+    }
+}
