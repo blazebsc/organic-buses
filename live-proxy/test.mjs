@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import worker, { joinRideGuideVehicles, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseVehiclePositions } from "./src/index.js";
+import worker, { joinRideGuideVehicles, normalizeGtfsRt, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseVehiclePositions } from "./src/index.js";
 
 function varint(n) {
   const out = [];
@@ -82,12 +82,25 @@ assert.strictEqual(rgJoined[0].routeId, "r9");
 assert.strictEqual(rgJoined[0].tripId, "t9");
 assert.strictEqual(rgJoined[0].time, 1798438520);
 
+const gvp = [...bytesField(2, pos), ...bytesField(8, strField(1, "gv1")), ...varintField(5, 1798439000)];
+const gtuTrip = [...strField(1, "gt9"), ...strField(2, "00:00:00"), ...strField(5, "gr9")];
+const gtu = [...bytesField(1, gtuTrip), ...bytesField(3, strField(1, "gv1"))];
+const gFeedVp = Uint8Array.from(bytesField(2, [...strField(1, "v1"), ...bytesField(4, gvp)]));
+const gFeedTu = Uint8Array.from(bytesField(2, [...strField(1, "u1"), ...bytesField(3, gtu)]));
+const gNorm = normalizeGtfsRt(gFeedVp, gFeedTu, "UTC");
+assert.strictEqual(gNorm.length, 1);
+assert.strictEqual(gNorm[0].routeId, "gr9");
+assert.strictEqual(gNorm[0].tripId, "gt9");
+assert.strictEqual(gNorm[0].time, 1798439000);
+
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);
 const h = await health.json();
 assert.strictEqual(h.regions.auckland, false);
 const missing = await worker.fetch(new Request("https://x/vehicles?region=wellington"), {}, {});
 assert.strictEqual(missing.status, 503);
+const badRt = await worker.fetch(new Request("https://x/gtfsrt?url=ftp://bad"), {}, {});
+assert.strictEqual(badRt.status, 400);
 const unknown = await worker.fetch(new Request("https://x/vehicles?region=nowhere"), {}, {});
 assert.strictEqual(unknown.status, 404);
 const staticMissing = await worker.fetch(new Request("https://x/static/canterbury.zip"), {}, {});

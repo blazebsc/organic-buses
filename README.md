@@ -10,6 +10,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list and next departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
+- Worldwide region catalog generated from Mobility Database (about 1,400 regions in 75 countries, 145 with keyless live vehicles), searchable from the region picker. Static timetables and live feeds are loaded on demand.
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT
@@ -28,6 +29,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Hawke's Bay live data: Ride Guide realtime WebSocket
 - Northland, Gisborne and Invercargill live data: Ride Guide realtime WebSocket via the Worker
 - Gisborne, Marlborough and Invercargill static timetables: generated from the public Ride Guide schedule API by `tools/build_rideguide_gtfs.py` and committed under `feeds/`
+- Generic GTFS-RT: the Worker `/gtfsrt` endpoint decodes standard VehiclePositions/TripUpdates protobuf and JSON feeds for any world region with a keyless feed. The catalog is built by `tools/build_world_catalog.py`.
 - Not covered yet: Timaru/South Canterbury (MyWay by Metro is on-demand only, no fixed routes or public GTFS) and the West Coast (no local public bus service or GTFS; only commercial coaches)
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -203,8 +204,10 @@ private fun nearestRouteStop(
 private fun insideBounds(lat: Double, lon: Double, bounds: DoubleArray): Boolean =
     lat in (bounds[0] - 0.03)..(bounds[1] + 0.03) && lon in (bounds[2] - 0.03)..(bounds[3] + 0.03)
 
-private fun nowSecondsOfDay(): Int {
-    val t = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
+private fun zoneOf(id: String): TimeZone = runCatching { TimeZone.of(id) }.getOrDefault(TimeZone.currentSystemDefault())
+
+private fun nowSecondsOfDay(zone: TimeZone = TimeZone.currentSystemDefault()): Int {
+    val t = Clock.System.now().toLocalDateTime(zone).time
     return t.hour * 3600 + t.minute * 60 + t.second
 }
 
@@ -268,6 +271,7 @@ fun App(
         val transitous = remember { TransitousApi() }
         val migratedInitialRegion = if (initialRegionId == "newzealand-otago") null else initialRegionId
         var regions by remember { mutableStateOf(NzRegions.builtin) }
+        var worldCatalogLoaded by remember { mutableStateOf(false) }
         var regionId by remember { mutableStateOf(migratedInitialRegion ?: NzRegions.HORIZONS_ID) }
         var regionAutoPicked by remember { mutableStateOf(migratedInitialRegion != null) }
         var regionPickerOpen by remember { mutableStateOf(false) }
@@ -288,6 +292,7 @@ fun App(
         var vehicles by remember { mutableStateOf<List<Vehicle>>(emptyList()) }
         var loading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
+        var regionTimezone by remember { mutableStateOf("Pacific/Auckland") }
         var nowSecs by remember { mutableStateOf(nowSecondsOfDay()) }
         var dark by remember { mutableStateOf(true) }
         var favorites by remember { mutableStateOf(initialFavorites) }
@@ -306,6 +311,9 @@ fun App(
 
         val user = userLocation ?: FallbackLocation
         val currentRegion = regions.firstOrNull { it.id == regionId } ?: NzRegions.builtin.first()
+        val currentLiveVehicleUrl = currentRegion.liveVehicleUrl
+        val currentLiveTripUrl = currentRegion.liveTripUrl
+        val regionTimeZone = remember(regionTimezone) { zoneOf(regionTimezone) }
 
         BackHandler(
             enabled = searchOpen || regionPickerOpen || selectedStopId != null ||
@@ -321,11 +329,15 @@ fun App(
         }
 
         LaunchedEffect(Unit) {
-            regions = NzRegions.load()
+            val nz = NzRegions.load()
+            regions = nz
+            val world = NzRegions.loadWorld()
+            regions = nz + world
+            worldCatalogLoaded = true
         }
 
-        LaunchedEffect(user.lat, user.lon, regions, regionAutoPicked) {
-            if (!regionAutoPicked) {
+        LaunchedEffect(user.lat, user.lon, regions, regionAutoPicked, worldCatalogLoaded) {
+            if (!regionAutoPicked && worldCatalogLoaded) {
                 regionAutoPicked = true
                 val nearest = NzRegions.nearest(user.lat, user.lon, regions)
                 if (nearest != null && nearest.id != regionId) {
@@ -335,8 +347,10 @@ fun App(
             }
         }
 
-        LaunchedEffect(regionId) {
-            val region = regions.firstOrNull { it.id == regionId } ?: NzRegions.builtin.first()
+        LaunchedEffect(regionId, regions.size) {
+            val foundRegion = regions.firstOrNull { it.id == regionId }
+            if (foundRegion == null && regionId.startsWith("mdb-") && !worldCatalogLoaded) return@LaunchedEffect
+            val region = foundRegion ?: NzRegions.builtin.first()
             routes = emptyList()
             stops = emptyList()
             trips = emptyList()
@@ -350,6 +364,7 @@ fun App(
             error = null
             regionCentre = null
             regionBounds = null
+            regionTimezone = "Pacific/Auckland"
             if (region.id == NzRegions.HORIZONS_ID) {
                 runCatching {
                     val s = horizons.stops()
@@ -366,6 +381,7 @@ fun App(
                     val data = if (region.id == NzRegions.DUNEDIN_ID) loaded.filterToOtagoNetwork(queenstown = false)
                         else if (region.id == NzRegions.QUEENSTOWN_ID) loaded.filterToOtagoNetwork(queenstown = true)
                         else loaded
+                    regionTimezone = data.timezone.ifBlank { "Pacific/Auckland" }
                     shapeCache.putAll(data.shapes)
                     stops = data.stops
                     trips = data.trips
@@ -400,17 +416,18 @@ fun App(
             }.onSuccess { horizonsRouteStops = it }
         }
 
-        LaunchedEffect(regionId, routes.size, proxyEnabled, proxyUrl) {
+        LaunchedEffect(regionId, routes.size, proxyEnabled, proxyUrl, currentLiveVehicleUrl, currentLiveTripUrl, regionTimezone) {
             if (routes.isEmpty()) return@LaunchedEffect
             val publicKey = publicLiveRegionKey(regionId)
             val proxyKey = proxyRegionKey(regionId)
             val useProxy = regionId != NzRegions.HORIZONS_ID && proxyEnabled && proxyKey != null && proxyUrl.isNotBlank()
-            if (regionId != NzRegions.HORIZONS_ID && publicKey == null && !useProxy) {
+            val hasWorldLive = !currentLiveVehicleUrl.isNullOrBlank()
+            if (regionId != NzRegions.HORIZONS_ID && publicKey == null && !useProxy && !hasWorldLive) {
                 vehicles = emptyList()
                 return@LaunchedEffect
             }
             val proxyApi = if (useProxy) LiveProxyApi(proxyUrl.trim()) else null
-            val publicApi = if (publicKey != null) {
+            val publicApi = if (publicKey != null || hasWorldLive) {
                 LiveProxyApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
             } else null
             while (true) {
@@ -421,6 +438,7 @@ fun App(
                                 async { runCatching { horizons.vehicles(r.id) }.getOrDefault(emptyList()) }
                             }.awaitAll().flatten()
                         }
+                        hasWorldLive -> publicApi!!.gtfsrt(currentLiveVehicleUrl!!, currentLiveTripUrl, regionTimezone)
                         publicKey != null -> publicApi!!.vehicles(publicKey)
                         else -> proxyApi!!.vehicles(proxyKey!!)
                     }
@@ -429,9 +447,9 @@ fun App(
             }
         }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(regionTimezone) {
             while (true) {
-                nowSecs = nowSecondsOfDay()
+                nowSecs = nowSecondsOfDay(regionTimeZone)
                 delay(15_000)
             }
         }
@@ -532,8 +550,8 @@ fun App(
                 .onSuccess { trItineraries = it }
             trLoading = false
         }
-        val uiJourneys: List<UiJourney> = remember(trItineraries, journeys, routesById, stopsById) {
-            if (trItineraries.isNotEmpty()) trItineraries.map { trToUi(it) }
+        val uiJourneys: List<UiJourney> = remember(trItineraries, journeys, routesById, stopsById, regionTimeZone) {
+            if (trItineraries.isNotEmpty()) trItineraries.map { trToUi(it, regionTimeZone) }
             else journeys.map { localToUi(it, routesById, stopsById) }
         }
 
@@ -555,7 +573,7 @@ fun App(
             }
         }
 
-        val liveAvailable = regionId == NzRegions.HORIZONS_ID ||
+        val liveAvailable = currentRegion.live ||
             publicLiveRegionKey(regionId) != null ||
             (proxyRegionKey(regionId) != null && proxyEnabled)
 
@@ -1042,6 +1060,15 @@ private fun RegionPickerOverlay(
     onClose: () -> Unit,
     onPick: (TransitRegion) -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    val q = query.trim().lowercase()
+    val visibleRegions = remember(regions, q) {
+        if (q.isEmpty()) regions
+        else regions.filter { r ->
+            r.name.lowercase().contains(q) || r.provider.lowercase().contains(q) ||
+                r.country.lowercase().contains(q) || r.shortName.lowercase().contains(q)
+        }
+    }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
@@ -1110,8 +1137,41 @@ private fun RegionPickerOverlay(
                 )
             }
             Rule()
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                regions.forEach { r ->
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                singleLine = true,
+                placeholder = { Text("Search city, region or country", color = Color(0xFF8FA0AE)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF8FA0AE)) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Text("✕", color = Color(0xFF8FA0AE), fontSize = 16.sp)
+                        }
+                    }
+                } else null,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = AppGreen,
+                    unfocusedBorderColor = Color(0xFF2A3540),
+                    cursorColor = AppGreen,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                ),
+            )
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                if (visibleRegions.isEmpty()) {
+                    item {
+                        Text(
+                            "No regions match \"$query\"",
+                            color = Muted,
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        )
+                    }
+                }
+                items(visibleRegions, key = { it.id }) { r ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onPick(r) }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1144,7 +1204,7 @@ private fun RegionPickerOverlay(
                     }
                     Rule()
                 }
-                Spacer(Modifier.height(24.dp))
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
@@ -1633,7 +1693,7 @@ private fun localToUi(j: Journey, routesById: Map<String, Route>, stopsById: Map
     )
 }
 
-private fun trToUi(it: TrItinerary): UiJourney {
+private fun trToUi(it: TrItinerary, zone: TimeZone): UiJourney {
     val legs = it.legs.map { l ->
         val walk = l.mode.equals("WALK", true)
         UiLeg(
@@ -1644,25 +1704,25 @@ private fun trToUi(it: TrItinerary): UiJourney {
             textColorHex = if (walk) "FFFFFF" else (l.routeTextColor ?: "FFFFFF"),
             fromName = l.from?.name.orEmpty(),
             toName = l.to?.name.orEmpty(),
-            startHm = localHm(l.startTime),
-            endHm = localHm(l.endTime),
+            startHm = localHm(l.startTime, zone),
+            endHm = localHm(l.endTime, zone),
             durationMin = (l.duration / 60).coerceAtLeast(1),
             realTime = l.realTime,
         )
     }
     return UiJourney(
-        startHm = localHm(it.startTime),
-        arriveHm = localHm(it.endTime),
+        startHm = localHm(it.startTime, zone),
+        arriveHm = localHm(it.endTime, zone),
         durationMin = (it.duration / 60).coerceAtLeast(1),
         live = it.legs.any { l -> l.realTime },
         legs = legs,
     )
 }
 
-private fun localHm(iso: String): String {
+private fun localHm(iso: String, zone: TimeZone): String {
     if (iso.isBlank()) return ""
     return try {
-        val t = kotlin.time.Instant.parse(iso).toLocalDateTime(TimeZone.of("Pacific/Auckland")).time
+        val t = kotlin.time.Instant.parse(iso).toLocalDateTime(zone).time
         t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')
     } catch (t: Throwable) {
         val i = iso.indexOf('T')

@@ -15,6 +15,10 @@ data class TransitRegion(
     val live: Boolean,
     val centerLat: Double?,
     val centerLon: Double?,
+    val liveVehicleUrl: String? = null,
+    val liveTripUrl: String? = null,
+    val provider: String = "",
+    val country: String = "",
 )
 
 @Serializable
@@ -36,6 +40,25 @@ private data class MatchRegion(
  */
 const val DEFAULT_LIVE_PROXY_URL = "https://organicbuses.blake7.eu.org"
 const val HORIZONS_STATIC_GTFS_URL = "https://www.goconnect.org.nz/media/vpifjqgl/hrc_gtfs_production.zip"
+const val WORLD_CATALOG_URL = "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/world-regions.json"
+
+@Serializable
+private data class WorldCatalog(val regions: List<WorldRegion> = emptyList())
+
+@Serializable
+private data class WorldRegion(
+    val id: String = "",
+    val name: String = "",
+    val shortName: String = "",
+    val provider: String = "",
+    val country: String = "",
+    val cc: String = "",
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val source: String = "",
+    val vp: String? = null,
+    val tu: String? = null,
+)
 
 object NzRegions {
     const val HORIZONS_ID = "newzealand-horizons"
@@ -85,6 +108,33 @@ object NzRegions {
             builtin + extras
         } catch (t: Throwable) {
             builtin
+        }
+    }
+
+    /** Worldwide region catalog generated from Mobility Database (static GTFS + keyless GTFS-RT). */
+    suspend fun loadWorld(client: HttpClient = HttpClient()): List<TransitRegion> {
+        return try {
+            val text = client.get(WORLD_CATALOG_URL).bodyAsText()
+            val catalog = Json { ignoreUnknownKeys = true }.decodeFromString<WorldCatalog>(text)
+            catalog.regions.mapNotNull { r ->
+                if (r.id.isBlank() || r.source.isBlank()) return@mapNotNull null
+                val place = r.shortName.ifBlank { r.name }.ifBlank { r.provider.ifBlank { r.id } }
+                TransitRegion(
+                    id = r.id,
+                    name = r.name.ifBlank { place },
+                    shortName = place,
+                    source = r.source,
+                    live = !r.vp.isNullOrBlank(),
+                    centerLat = r.lat,
+                    centerLon = r.lon,
+                    liveVehicleUrl = r.vp?.takeIf { it.isNotBlank() },
+                    liveTripUrl = r.tu?.takeIf { it.isNotBlank() },
+                    provider = r.provider,
+                    country = r.country,
+                )
+            }
+        } catch (t: Throwable) {
+            emptyList()
         }
     }
 

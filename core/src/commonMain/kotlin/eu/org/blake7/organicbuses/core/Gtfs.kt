@@ -17,6 +17,7 @@ data class GtfsData(
     val stops: List<Stop>,
     val trips: List<Trip>,
     val shapes: Map<String, Shape>,
+    val timezone: String = "Pacific/Auckland",
 )
 
 /** Split the Otago feed into its Dunedin (OTA00) or Queenstown (OTA01) network. */
@@ -197,6 +198,14 @@ private fun parseGtfs(zip: ZipArchive, today: LocalDate): GtfsData {
         }
     }
 
+    var agencyTimezone = ""
+    zip.forEachCsv("agency.txt") { h, f ->
+        if (agencyTimezone.isEmpty()) {
+            val tz = h.col(f, "agency_timezone")
+            if (tz.isNotEmpty()) agencyTimezone = tz
+        }
+    }
+
     // 2. Routes
     val routesRaw = LinkedHashMap<String, Route>()
     zip.forEachCsv("routes.txt") { h, f ->
@@ -359,6 +368,7 @@ private fun parseGtfs(zip: ZipArchive, today: LocalDate): GtfsData {
         stops = stops,
         trips = trips,
         shapes = shapes,
+        timezone = agencyTimezone.ifBlank { "Pacific/Auckland" },
     )
 }
 

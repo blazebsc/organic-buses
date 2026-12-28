@@ -39,16 +39,20 @@ const RIDEGUIDE_ORGS = { northland: 104, waikato: 103, nelson: 105, hawkesbay: 1
 const MATTERSOFT_OTAGO_WS = "https://orc.mattersoft.fi/timetable/websocket/all?map";
 
 function readVarint(bytes, pos) {
-  let value = 0;
-  let mul = 1;
+  let value = 0n;
+  let mul = 1n;
   let b;
+  let count = 0;
   do {
     if (pos >= bytes.length) throw new Error("truncated varint");
     b = bytes[pos++];
-    value += (b & 0x7f) * mul;
-    mul *= 128;
+    value += BigInt(b & 0x7f) * mul;
+    mul <<= 7n;
+    count++;
   } while (b & 0x80);
-  return [value, pos];
+  // Negative int32 values (such as GTFS-RT delays) are encoded as 10-byte two's complement varints.
+  const out = count >= 6 && value > 0x7fffffffn ? Number(BigInt.asIntN(32, value)) : Number(value);
+  return [out, pos];
 }
 
 function fields(bytes) {
@@ -474,6 +478,194 @@ async function fetchJsonUpstream(url) {
   return parseJsonGtfsRtVehicles(await upstream.json());
 }
 
+function secondsNowInZone(tz) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz || "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+    }).formatToParts(new Date());
+    const get = (t) => Number((parts.find((p) => p.type === t) || {}).value || 0);
+    return (get("hour") % 24) * 3600 + get("minute") * 60 + get("second");
+  } catch (e) {
+    return Math.floor((Date.now() % 86400000) / 1000);
+  }
+}
+
+function tripUpdateDelay(tuFields) {
+  for (const stuF of all(tuFields, 2)) {
+    if (stuF.wire !== 2) continue;
+    const stu = fields(stuF.v);
+    for (const fnum of [2, 3]) {
+      const ev = first(stu, fnum);
+      if (!ev) continue;
+      const ef = fields(ev.v);
+      const d = first(ef, 1);
+      if (d && typeof d.v === "number") return d.v;
+    }
+  }
+  return 0;
+}
+
+/** Normalise standard GTFS-RT VehiclePositions + optional TripUpdates protobuf feeds. */
+export function normalizeGtfsRt(vpBytes, tuBytes, tz = "UTC") {
+  const vps = [];
+  const vpFeed = fields(vpBytes instanceof Uint8Array ? vpBytes : new Uint8Array(vpBytes));
+  for (const ent of all(vpFeed, 2)) {
+    if (ent.wire !== 2) continue;
+    const ef = fields(ent.v);
+    const entityId = first(ef, 1);
+    const vpF = first(ef, 4);
+    if (!vpF) continue;
+    const vp = fields(vpF.v);
+    const tripF = first(vp, 1);
+    let tripId = "";
+    let routeId = "";
+    if (tripF) {
+      const tf = fields(tripF.v);
+      const t = first(tf, 1);
+      const r = first(tf, 5);
+      if (t) tripId = text(t.v);
+      if (r) routeId = text(r.v);
+    }
+    const posF = first(vp, 2);
+    if (!posF) continue;
+    const pf = fields(posF.v);
+    const latF = first(pf, 1);
+    const lonF = first(pf, 2);
+    if (!latF || !lonF) continue;
+    const bearingF = first(pf, 3);
+    const speedF = first(pf, 5);
+    const timeF = first(vp, 5);
+    const stopF = first(vp, 7);
+    const vehF = first(vp, 8);
+    let vehicleId = "";
+    if (vehF) {
+      const vf = fields(vehF.v);
+      const idF = first(vf, 1);
+      if (idF) vehicleId = text(idF.v);
+    }
+    if (!vehicleId && entityId) vehicleId = text(entityId.v);
+    vps.push({
+      id: vehicleId,
+      routeId,
+      tripId,
+      lat: float(latF.v),
+      lon: float(lonF.v),
+      speed: speedF ? float(speedF.v) : 0,
+      heading: bearingF ? float(bearingF.v) : 0,
+      nextStopId: stopF && stopF.wire === 2 ? text(stopF.v) : "",
+      time: timeF && typeof timeF.v === "number" ? timeF.v : 0,
+    });
+  }
+
+  const tripsByVehicle = new Map();
+  if (tuBytes) {
+    const tuFeed = fields(tuBytes instanceof Uint8Array ? tuBytes : new Uint8Array(tuBytes));
+    for (const ent of all(tuFeed, 2)) {
+      if (ent.wire !== 2) continue;
+      const ef = fields(ent.v);
+      const tuF = first(ef, 3);
+      if (!tuF) continue;
+      const tu = fields(tuF.v);
+      const tripF = first(tu, 1);
+      const vehF = first(tu, 3);
+      let vehicleId = "";
+      if (vehF) {
+        const vf = fields(vehF.v);
+        const idF = first(vf, 1);
+        if (idF) vehicleId = text(idF.v);
+      }
+      if (!vehicleId || !tripF) continue;
+      const tf = fields(tripF.v);
+      const t = first(tf, 1);
+      const st = first(tf, 2);
+      const r = first(tf, 5);
+      const entry = {
+        tripId: t ? text(t.v) : "",
+        routeId: r ? text(r.v) : "",
+        startTime: st ? text(st.v) : "",
+        delay: tripUpdateDelay(tu),
+      };
+      if (!tripsByVehicle.has(vehicleId)) tripsByVehicle.set(vehicleId, []);
+      tripsByVehicle.get(vehicleId).push(entry);
+    }
+  }
+  const nowSecs = secondsNowInZone(tz);
+  return vps.map((v) => {
+    const list = tripsByVehicle.get(v.id) || [];
+    const chosen = list.length ? bestTripUpdate(list, nowSecs) : null;
+    return {
+      id: v.id,
+      routeId: v.routeId || (chosen ? chosen.routeId : ""),
+      tripId: v.tripId || (chosen ? chosen.tripId : ""),
+      headsign: "",
+      location: { lat: v.lat, lon: v.lon },
+      speed: v.speed,
+      heading: v.heading,
+      nextStopId: v.nextStopId,
+      scheduleAdherance: chosen ? (chosen.delay || 0) : 0,
+      time: v.time,
+    };
+  });
+}
+
+function validFeedUrl(raw) {
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw); } catch (e) { return null; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (u.username || u.password) return null;
+  const h = u.hostname.toLowerCase();
+  if (!h || h === "localhost" || h === "0.0.0.0" || h.endsWith(".local") || h.endsWith(".localhost")) return null;
+  if (h.includes(":") || h.startsWith("[")) return null;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+    const p = h.split(".").map(Number);
+    if (p.some((x) => x > 255)) return null;
+    if (p[0] === 0 || p[0] === 10 || p[0] === 127 || (p[0] === 169 && p[1] === 254) ||
+        (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168)) return null;
+  }
+  return u;
+}
+
+function looksLikeJson(bytes) {
+  for (const b of bytes) {
+    if (b === 32 || b === 9 || b === 10 || b === 13) continue;
+    return b === 123 || b === 91;
+  }
+  return false;
+}
+
+async function readBodyBytes(resp) {
+  let bytes = new Uint8Array(await resp.arrayBuffer());
+  const enc = (resp.headers.get("content-encoding") || "").toLowerCase();
+  const isGzip = enc.includes("gzip") || (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b);
+  if (isGzip && bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  return bytes;
+}
+
+async function fetchGtfsRt(vpUrl, tuUrl, tz) {
+  const fetchOne = (u) => fetch(u, {
+    headers: { Accept: "*/*", "Accept-Encoding": "identity", "User-Agent": "OrganicBuses/1.0 GTFS-RT" },
+  });
+  const [vpRes, tuRes] = await Promise.all([
+    fetchOne(vpUrl),
+    tuUrl ? fetchOne(tuUrl).catch(() => null) : Promise.resolve(null),
+  ]);
+  if (!vpRes.ok) throw new Error("vehicle positions upstream returned " + vpRes.status);
+  const vpBytes = await readBodyBytes(vpRes);
+  if (looksLikeJson(vpBytes)) {
+    return parseJsonGtfsRtVehicles(JSON.parse(new TextDecoder().decode(vpBytes)));
+  }
+  let tuBytes = null;
+  if (tuRes && tuRes.ok) {
+    const raw = await readBodyBytes(tuRes);
+    if (!looksLikeJson(raw)) tuBytes = raw;
+  }
+  return normalizeGtfsRt(vpBytes, tuBytes, tz);
+}
+
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Content-Type": "application/json; charset=utf-8",
@@ -513,6 +705,18 @@ export default {
         });
       } catch (e) {
         return json({ error: "upstream fetch failed", detail: String(e) }, 502);
+      }
+    }
+    if (url.pathname === "/gtfsrt") {
+      const vpUrl = validFeedUrl(url.searchParams.get("url"));
+      const tripsRaw = url.searchParams.get("trips");
+      const tuUrl = tripsRaw ? validFeedUrl(tripsRaw) : null;
+      if (!vpUrl) return json({ error: "valid http(s) feed url required" }, 400);
+      if (tripsRaw && !tuUrl) return json({ error: "invalid trips url" }, 400);
+      try {
+        return json(await fetchGtfsRt(vpUrl.toString(), tuUrl ? tuUrl.toString() : null, url.searchParams.get("tz") || "UTC"));
+      } catch (e) {
+        return json({ error: "gtfs-rt fetch failed", detail: String(e) }, 502);
       }
     }
     if (url.pathname === "/vehicles") {
