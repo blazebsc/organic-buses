@@ -839,6 +839,30 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: HEADERS });
 }
 
+const CROWD_WINDOW_SEC = 45 * 60;
+
+function summarizeCrowding(raw, nowSec) {
+  let list = [];
+  if (Array.isArray(raw)) list = raw;
+  else if (typeof raw === "string") {
+    try { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) list = parsed; } catch (e) {}
+  }
+  const recent = list.filter((e) => e && nowSec - Number(e.at || 0) <= CROWD_WINDOW_SEC &&
+    Number(e.level) >= 1 && Number(e.level) <= 3);
+  if (!recent.length) {
+    return { level: 0, label: "No reports", reports: 0, recent: false, updated: 0 };
+  }
+  const avg = recent.reduce((sum, e) => sum + Number(e.level), 0) / recent.length;
+  const level = avg <= 1.5 ? 1 : avg <= 2.4 ? 2 : 3;
+  const label = level === 1 ? "Seats available" : level === 2 ? "Standing room" : "Packed";
+  const updated = Math.max(...recent.map((e) => Number(e.at) || 0));
+  return { level, label, reports: recent.length, recent: true, updated };
+}
+
+function crowdRouteId(raw) {
+  return String(raw || "").trim().slice(0, 120);
+}
+
 export default {
   async fetch(request, env = {}) {
     if (request.method === "OPTIONS") {
@@ -847,7 +871,7 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Headers": "*",
-          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Max-Age": "86400",
         },
       });
@@ -900,6 +924,47 @@ export default {
       } catch (e) {
         return json({ error: "feed fetch failed", detail: String(e) }, 502);
       }
+    }
+    if (url.pathname === "/crowding/report") {
+      if (request.method !== "POST") return json({ error: "POST required" }, 405);
+      if (!env.CROWD_KV) return json({ error: "crowding storage not configured" }, 503);
+      let body = null;
+      try { body = await request.json(); } catch (e) { return json({ error: "invalid json" }, 400); }
+      const routeId = crowdRouteId(body && body.routeId);
+      const level = Number(body && body.level);
+      if (!routeId || !Number.isInteger(level) || level < 1 || level > 3) {
+        return json({ error: "routeId and level 1..3 required" }, 400);
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      const key = "route:" + routeId;
+      let list = [];
+      try {
+        const raw = await env.CROWD_KV.get(key);
+        if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) list = parsed; }
+      } catch (e) {}
+      list = list.filter((e) => e && nowSec - Number(e.at || 0) <= CROWD_WINDOW_SEC);
+      list.push({ level, at: nowSec });
+      list = list.slice(-20);
+      try {
+        await env.CROWD_KV.put(key, JSON.stringify(list), { expirationTtl: 7200 });
+      } catch (e) {
+        return json({ error: "could not store report", detail: String(e) }, 502);
+      }
+      return json({ ok: true, routeId, level });
+    }
+    if (url.pathname === "/crowding") {
+      const rawRoutes = url.searchParams.get("routes") || url.searchParams.get("route") || "";
+      const routeIds = [...new Set(rawRoutes.split(",").map(crowdRouteId).filter(Boolean))].slice(0, 40);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const routes = {};
+      for (const routeId of routeIds) {
+        let raw = null;
+        if (env.CROWD_KV) {
+          try { raw = await env.CROWD_KV.get("route:" + routeId); } catch (e) {}
+        }
+        routes[routeId] = summarizeCrowding(raw, nowSec);
+      }
+      return json({ routes });
     }
     if (url.pathname === "/alerts") {
       const alertUrl = validFeedUrl(url.searchParams.get("url"));

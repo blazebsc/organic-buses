@@ -67,6 +67,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.backhandler.BackHandler
@@ -87,6 +88,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.org.blake7.organicbuses.core.BikeShareApi
 import eu.org.blake7.organicbuses.core.BikeStation
+import eu.org.blake7.organicbuses.core.CrowdingApi
+import eu.org.blake7.organicbuses.core.CrowdingSummary
 import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
 import eu.org.blake7.organicbuses.core.HORIZONS_STATIC_GTFS_URL
 import eu.org.blake7.organicbuses.core.DepartureOption
@@ -128,6 +131,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -174,6 +178,13 @@ internal fun brightColor(hex: String): Color {
 private fun hexOf(c: Color): String {
     fun h(x: Float): String = (x * 255f).roundToInt().coerceIn(0, 255).toString(16).padStart(2, '0')
     return "#" + h(c.red) + h(c.green) + h(c.blue)
+}
+
+private fun crowdColor(level: Int): Color = when (level) {
+    1 -> Color(0xFF35C46B)
+    2 -> Color(0xFFFFC107)
+    3 -> Color(0xFFEF5350)
+    else -> Muted
 }
 
 internal fun readableText(bg: Color): Color {
@@ -289,6 +300,7 @@ fun App(
         val gtfsLoader = remember { GtfsLoader() }
         val transitous = remember { TransitousApi() }
         val bikeShare = remember { BikeShareApi() }
+        val uiScope = rememberCoroutineScope()
         val deepLink = remember { platformReadDeepLink() }
         val linkedRegion = deepLink?.regionId?.takeIf { it.isNotBlank() }
         val migratedInitialRegion = when {
@@ -308,6 +320,8 @@ fun App(
         var journeyArriveBy by remember { mutableStateOf(false) }
         var bikeNetworkName by remember { mutableStateOf<String?>(null) }
         var bikeStations by remember { mutableStateOf<List<BikeStation>>(emptyList()) }
+        var crowdingByRoute by remember { mutableStateOf<Map<String, CrowdingSummary>>(emptyMap()) }
+        var crowdingRefresh by remember { mutableStateOf(0) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
         var recenterKey by remember { mutableStateOf(0) }
         var sheetCollapsed by remember { mutableStateOf(false) }
@@ -569,6 +583,17 @@ fun App(
             val api = LiveProxyApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
             while (true) {
                 runCatching { api.alerts(url) }.onSuccess { alerts = it }
+                delay(60_000)
+            }
+        }
+
+        LaunchedEffect(regionId, routes.size, crowdingRefresh, proxyUrl) {
+            crowdingByRoute = emptyMap()
+            if (routes.isEmpty()) return@LaunchedEffect
+            val api = CrowdingApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
+            val ids = routes.take(40).map { it.id }
+            while (true) {
+                runCatching { api.routes(ids) }.onSuccess { crowdingByRoute = it }
                 delay(60_000)
             }
         }
@@ -1151,6 +1176,15 @@ fun App(
                         stopsById = stopsById,
                         alerts = activeAlerts.filter { alert -> route.id in alert.routeIds || route.shortName in alert.routeIds },
                         onOpenAlerts = { showAlerts = true },
+                        crowding = crowdingByRoute[route.id],
+                        onReportCrowding = { level ->
+                            uiScope.launch {
+                                runCatching {
+                                    CrowdingApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL }).report(route.id, level)
+                                }
+                                crowdingRefresh++
+                            }
+                        },
                         favorite = route.id in favorites,
                         onToggleFavorite = {
                             favorites = toggleFavorite(favorites, route.id)
@@ -1225,6 +1259,7 @@ fun App(
                     },
                     bikeNetworkName = bikeNetworkName,
                     nearbyBikes = nearbyBikes,
+                    crowdingByRoute = crowdingByRoute,
                     loading = loading,
                     error = error,
                     referenceLabel = referenceLabel,
@@ -1745,6 +1780,7 @@ private fun HomePanel(
     onOpenStop: (Stop) -> Unit,
     bikeNetworkName: String?,
     nearbyBikes: List<NearbyBike>,
+    crowdingByRoute: Map<String, CrowdingSummary>,
     loading: Boolean,
     error: String?,
     referenceLabel: String,
@@ -2049,6 +2085,7 @@ private fun HomePanel(
                                     stop = stopsById[dep.stopId],
                                     meters = nearbyDists[dep.stopId],
                                     favorite = dep.route.id in favorites,
+                                    crowding = crowdingByRoute[dep.route.id],
                                     onToggleFavorite = { onToggleFavorite(dep.route.id) },
                                     onClick = { onSelect(dep) },
                                 )
@@ -2122,6 +2159,7 @@ private fun NearbyRow(
     stop: Stop?,
     meters: Double?,
     favorite: Boolean,
+    crowding: CrowdingSummary?,
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -2146,6 +2184,14 @@ private fun NearbyRow(
                 }
             }
             Text("→ ${dep.headsign}", color = bright, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            if (crowding != null && crowding.reports > 0) {
+                Text(
+                    "${crowding.label} · ${crowding.reports} report${if (crowding.reports == 1) "" else "s"}",
+                    color = crowdColor(crowding.level),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             Text(
                 (stop?.name ?: "") + (if (meters != null) " · ${formatDistance(meters)} · ${walkMinutes(meters)} min walk" else ""),
                 color = Color(0xFFD7DEE5),
@@ -2208,6 +2254,8 @@ private fun RouteDetailPanel(
     stopsById: Map<String, Stop>,
     alerts: List<ServiceAlert>,
     onOpenAlerts: () -> Unit,
+    crowding: CrowdingSummary?,
+    onReportCrowding: (Int) -> Unit,
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
     onDirection: (Int) -> Unit,
@@ -2216,6 +2264,7 @@ private fun RouteDetailPanel(
     collapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
 ) {
+    var reportSent by remember(route.id) { mutableStateOf<Int?>(null) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Row(
@@ -2301,6 +2350,47 @@ private fun RouteDetailPanel(
                     }
                 }
             }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                    Text(
+                        when {
+                            crowding != null && crowding.reports > 0 ->
+                                "Crowding: ${crowding.label} · ${crowding.reports} recent"
+                            reportSent != null -> "Thanks for reporting!"
+                            else -> "How busy is this route?"
+                        },
+                        color = when {
+                            crowding != null && crowding.reports > 0 -> crowdColor(crowding.level)
+                            reportSent != null -> Color(0xFF7FE3A5)
+                            else -> Muted
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = if ((crowding?.reports ?: 0) > 0 || reportSent != null) FontWeight.Bold else FontWeight.Normal,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(1 to "Seats", 2 to "Standing", 3 to "Packed").forEach { (level, label) ->
+                            val selected = reportSent == level
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) AppGreen else Color(0xFF1B222B),
+                                modifier = Modifier.clickable {
+                                    reportSent = level
+                                    onReportCrowding(level)
+                                },
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) Color.White else Color(0xFFC9D3DC),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             Spacer(Modifier.height(6.dp))
             val dir = route.directions.getOrNull(directionIdx)
             val stopIds = dir?.stops?.map { it.id }.orEmpty()

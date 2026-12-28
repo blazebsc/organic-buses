@@ -2,3 +2,7 @@ name = "organic-buses-live"
 main = "src/index.js"
 compatibility_date = "2026-12-28"
 workers_dev = true
+
+[[kv_namespaces]]
+binding = "CROWD_KV"
+id = "5c019e4203da4366b2f18cf762efcdab"

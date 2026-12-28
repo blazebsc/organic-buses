@@ -11,6 +11,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
+- Crowdsourced crowding: "How busy is this route?" Seats / Standing / Packed reports stored in the Worker KV (45-minute window), with crowd labels on route details and nearby departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
 - Worldwide region catalog generated from Mobility Database and Organic Maps (2,532 regions in 84 countries: 196 with keyless live vehicles, 100 with keyed live feeds and 160 with service alerts). The region picker browses by country, city and operator, with ranked global city/region/provider/country search. Static timetables, live feeds and alerts are loaded on demand.
@@ -44,6 +45,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Not covered yet: Timaru/South Canterbury (MyWay by Metro is on-demand only, no fixed routes or public GTFS) and the West Coast (no local public bus service or GTFS; only commercial coaches)
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Bike share availability: CityBikes public API (`api.citybik.es`, keyless GBFS aggregator)
+- Crowdsourced crowding: Worker `/crowding/report` and `/crowding`, stored in Cloudflare KV (`CROWD_KV`)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
 
 ## Modules
@@ -89,8 +91,9 @@ MapLibre Compose's web runtime (Skiko WebAssembly). Web builds need Node.js/Yarn
 the Kotlin Gradle plugin. Static GTFS fetches are CORS-proxied through the Worker `/feed` endpoint.
 
 The web app is also an installable PWA with a Web App Manifest and service worker: the app shell,
-previously loaded GTFS timetables, world catalog and alerts are cached for offline use, and an
-Install action appears in the top bar when the browser offers installation.
+previously loaded GTFS timetables, world catalog, alerts, bike-share responses and basemap
+styles/sprites/glyphs/tiles are cached so the last viewed map and schedules render offline after an
+online load; an Install action appears in the top bar when the browser offers installation.
 
 LibreWolf / Firefox with `privacy.resistFingerprinting=true` is supported: the bootstrap lowers
 the effective `devicePixelRatio` when WebGL reports a 2048px texture cap, so MapLibre Compose

@@ -141,6 +141,32 @@ try {
   globalThis.fetch = origFetch;
 }
 
+// Crowdsourced crowding: POST a report into a fake KV, then read it back aggregated.
+const kvStore = new Map();
+const fakeKv = {
+  async get(key) { return kvStore.get(key) ?? null; },
+  async put(key, value) { kvStore.set(key, value); },
+};
+const reportResp = await worker.fetch(new Request("https://x/crowding/report", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ routeId: "route-42", level: 3 }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(reportResp.status, 200);
+assert.strictEqual((await reportResp.json()).ok, true);
+const badReport = await worker.fetch(new Request("https://x/crowding/report", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ routeId: "route-42", level: 9 }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(badReport.status, 400);
+const crowdResp = await worker.fetch(new Request("https://x/crowding?routes=route-42"), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(crowdResp.status, 200);
+const crowdData = await crowdResp.json();
+assert.strictEqual(crowdData.routes["route-42"].level, 3);
+assert.strictEqual(crowdData.routes["route-42"].label, "Packed");
+assert.strictEqual(crowdData.routes["route-42"].reports, 1);
+
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);
 const h = await health.json();

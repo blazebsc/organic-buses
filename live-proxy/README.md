@@ -25,6 +25,8 @@ Worldwide GTFS-RT: `GET /gtfsrt?url=<vehicle positions feed>&trips=<optional tri
 
 Service alerts: `GET /alerts?url=<alerts feed>` parses GTFS-RT ServiceAlerts (protobuf or JSON) into JSON and cleans HTML entities.
 
+Crowdsourced crowding: `POST /crowding/report` with JSON `{"routeId":"...","level":1|2|3}` stores a report in the `CROWD_KV` KV namespace (45-minute window); `GET /crowding?routes=id1,id2` returns aggregated `{level,label,reports,recent,updated}` summaries.
+
 Static/JSON feed proxy: `GET /feed?url=<encoded https url>` streams an upstream feed with CORS headers. Only hosts allowlisted in `src/feed-hosts.js` (generated from the world catalog plus Horizons, Organic Maps and Transitous) are allowed. Used by the web app to bypass missing CORS headers on GTFS hosts.
 
 Endpoints: `GET /` health and configured flags, `GET /vehicles?region=...` with regions `auckland`, `wellington`, `canterbury`, `bayofplenty`, `taranaki`, `waikato`, `nelson`, `hawkesbay`, `otago`, `northland`, `gisborne`, `southland`, `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app), `GET /gtfsrt`, `GET /alerts`, and `GET /feed`. CORS preflight (`OPTIONS`) is supported for keyed requests.
