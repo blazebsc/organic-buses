@@ -1594,7 +1594,7 @@ private fun RegionPickerOverlay(
                         else -> onClose()
                     }
                 }) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                 }
                 Text(
                     when {
@@ -2456,7 +2456,7 @@ private fun RouteDetailPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                 }
                 Text(route.shortName, color = brightColor(route.color), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.width(10.dp))
@@ -2465,7 +2465,7 @@ private fun RouteDetailPanel(
                     val mode = routeModeLabel(route.routeType)
                     Text(
                         (if (mode != "Bus") "$mode · " else "") +
-                            (if (liveCount > 0) "$liveCount vehicle${if (liveCount == 1) "" else "s"} live" else "No live vehicles right now"),
+                            (if (liveCount > 0) "$liveCount vehicle${if (liveCount == 1) "" else "s"} live" else LocalAppStrings.current.noLiveVehicles),
                         color = if (liveCount > 0) Color(0xFF6FE39A) else Muted,
                         fontSize = 12.sp,
                         fontWeight = if (liveCount > 0) FontWeight.Bold else FontWeight.Normal,
@@ -2539,7 +2539,7 @@ private fun RouteDetailPanel(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Fare", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(LocalAppStrings.current.fare, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(8.dp))
                     Text(fareSummary(fare), color = Color(0xFFD7DEE5), fontSize = 12.sp)
                 }
@@ -2551,8 +2551,8 @@ private fun RouteDetailPanel(
                         when {
                             crowding != null && crowding.reports > 0 ->
                                 "Crowding: ${crowding.label} · ${crowding.reports} recent"
-                            reportSent != null -> "Thanks for reporting!"
-                            else -> "How busy is this route?"
+                            reportSent != null -> LocalAppStrings.current.thanksReporting
+                            else -> LocalAppStrings.current.howBusy
                         },
                         color = when {
                             crowding != null && crowding.reports > 0 -> crowdColor(crowding.level)
@@ -2564,7 +2564,7 @@ private fun RouteDetailPanel(
                     )
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(1 to "Seats", 2 to "Standing", 3 to "Packed").forEach { (level, label) ->
+                        listOf(1 to LocalAppStrings.current.seats, 2 to LocalAppStrings.current.standing, 3 to LocalAppStrings.current.packed).forEach { (level, label) ->
                             val selected = reportSent == level
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -2635,7 +2635,7 @@ private fun StopDetailPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(stop.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -2969,7 +2969,7 @@ private fun JourneyPanel(
                         color = Color(0xFF16212B),
                     ) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            Text("Open route", color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(LocalAppStrings.current.openRoute, color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
                 }
@@ -2979,7 +2979,7 @@ private fun JourneyPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
                         Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -3175,7 +3175,7 @@ private fun SearchOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                 }
                 OutlinedTextField(
                     value = query,

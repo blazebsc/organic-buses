@@ -158,10 +158,10 @@ internal fun GoModeOverlay(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 when (status.phase) {
-                                    GoPhase.WAIT -> if (status.legIndex == 0) "NEXT UP" else "TRANSFER"
-                                    GoPhase.WALK -> "WALKING"
-                                    GoPhase.RIDE -> "ON BOARD"
-                                    GoPhase.ARRIVED -> "DONE"
+                                    GoPhase.WAIT -> if (status.legIndex == 0) strings.goNextUp else strings.goTransfer
+                                    GoPhase.WALK -> strings.goWalking
+                                    GoPhase.RIDE -> strings.goOnBoard
+                                    GoPhase.ARRIVED -> strings.goDone
                                 },
                                 color = Color(0xFF7FE3A5),
                                 fontWeight = FontWeight.Bold,
@@ -254,7 +254,7 @@ internal fun GoModeOverlay(
 
                 Spacer(Modifier.size(16.dp))
                 Text(
-                    "Your trip",
+                    strings.goYourTrip,
                     color = Muted,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
@@ -269,7 +269,7 @@ internal fun GoModeOverlay(
                     Spacer(Modifier.size(8.dp))
                 }
                 Text(
-                    "Keep this screen open for live countdowns. Get-off alerts also appear as notifications where allowed.",
+                    strings.goKeepOpen,
                     color = Color(0xFF7A8A99),
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),

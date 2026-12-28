@@ -23,7 +23,11 @@ class LocalizationTest {
                 strings.favourite, strings.stop, strings.startTripGo, strings.share, strings.endTrip,
                 strings.searchStartStop, strings.pinnedDepartures, strings.nearbyDepartures,
                 strings.nearbyLabel, strings.noUpcomingDepartures, strings.liveLabel, strings.nowLabel,
-                strings.minLabel,
+                strings.minLabel, strings.back, strings.goYourTrip, strings.goKeepOpen,
+                strings.goTransfer, strings.goWalking, strings.goOnBoard, strings.goDone,
+                strings.goNextUp, strings.howBusy, strings.seats, strings.standing,
+                strings.packed, strings.thanksReporting, strings.fare, strings.serviceAlerts,
+                strings.noActiveAlerts, strings.noLiveVehicles, strings.openRoute,
             )
             assertTrue(fields.all { it.isNotBlank() }, "blank string in ${strings.languageTag}")
         }

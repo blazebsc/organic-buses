@@ -51,7 +51,7 @@ internal fun AlertsOverlay(alerts: List<ServiceAlert>, routes: List<Route>, onCl
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Service alerts", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(LocalAppStrings.current.serviceAlerts, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     Text(
                         "${alerts.size} active alert${if (alerts.size == 1) "" else "s"}",
                         color = Muted,
@@ -62,7 +62,7 @@ internal fun AlertsOverlay(alerts: List<ServiceAlert>, routes: List<Route>, onCl
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1D2630)))
             if (alerts.isEmpty()) {
                 Text(
-                    "No active service alerts for this region",
+                    LocalAppStrings.current.noActiveAlerts,
                     color = Muted,
                     modifier = Modifier.padding(20.dp),
                 )
