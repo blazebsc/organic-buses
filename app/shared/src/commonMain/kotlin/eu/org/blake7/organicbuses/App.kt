@@ -116,7 +116,7 @@ import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 
 private val DarkStyleUrl = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
-private const val DefaultProxyUrl = "https://organic-buses-live.blakeisfruity.workers.dev"
+private const val DefaultProxyUrl = "https://organicbuses.blake7.eu.org"
 private val LightStyleUrl = "https://tiles.openfreemap.org/styles/liberty"
 private val FallbackLocation = LatLon(-40.3554, 175.6113)
 private val PanelBg = Color(0xF210141A)

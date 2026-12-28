@@ -30,8 +30,8 @@ function floatField(field, f) {
 
 const trip = [...strField(1, "trip-42"), ...strField(5, "route-7")];
 const pos = [...floatField(1, -40.35), ...floatField(2, 175.61), ...floatField(3, 90), ...floatField(5, 8.5)];
-const vehicle = [...bytesField(1, trip), ...bytesField(2, pos), ...strField(4, "stop-9"), ...bytesField(8, strField(1, "bus-1"))];
-const entity = [...strField(1, "e1"), ...bytesField(3, vehicle)];
+const vehicle = [...bytesField(1, trip), ...bytesField(2, pos), ...strField(7, "stop-9"), ...bytesField(8, strField(1, "bus-1"))];
+const entity = [...strField(1, "e1"), ...bytesField(4, vehicle)];
 const feed = Uint8Array.from(bytesField(2, entity));
 
 const parsed = parseVehiclePositions(feed);
@@ -52,4 +52,6 @@ const missing = await worker.fetch(new Request("https://x/vehicles?region=wellin
 assert.strictEqual(missing.status, 503);
 const unknown = await worker.fetch(new Request("https://x/vehicles?region=nowhere"), {}, {});
 assert.strictEqual(unknown.status, 404);
+const staticMissing = await worker.fetch(new Request("https://x/static/canterbury.zip"), {}, {});
+assert.strictEqual(staticMissing.status, 503);
 console.log("live-proxy tests OK");

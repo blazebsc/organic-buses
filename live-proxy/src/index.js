@@ -101,7 +101,7 @@ export function parseVehiclePositions(buffer) {
     if (ent.wire !== 2) continue;
     const entFields = fields(ent.v);
     const entityId = first(entFields, 1);
-    const vpField = first(entFields, 3);
+    const vpField = first(entFields, 4);
     if (!vpField) continue;
     const vp = fields(vpField.v);
     const tripField = first(vp, 1);
@@ -122,7 +122,7 @@ export function parseVehiclePositions(buffer) {
     if (!latF || !lonF) continue;
     const bearingF = first(pf, 3);
     const speedF = first(pf, 5);
-    const stopF = first(vp, 4);
+    const stopF = first(vp, 7);
     const vehField = first(vp, 8);
     let vehicleId = "";
     if (vehField) {
@@ -167,6 +167,25 @@ export default {
           canterbury: Boolean(env.METRO_KEY),
         },
       });
+    }
+    if (url.pathname === "/static/canterbury.zip") {
+      if (!env.METRO_KEY) return json({ error: "METRO_KEY is not configured" }, 503);
+      try {
+        const upstream = await fetch("https://apis.metroinfo.co.nz/rti/gtfs/v1/gtfs.zip", {
+          headers: { "Ocp-Apim-Subscription-Key": env.METRO_KEY },
+        });
+        if (!upstream.ok) return json({ error: "upstream returned " + upstream.status }, 502);
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/zip",
+            "Cache-Control": "public, max-age=21600",
+            "Access-Control-Allow-Origin": "*",
+          },
+        });
+      } catch (e) {
+        return json({ error: "upstream fetch failed", detail: String(e) }, 502);
+      }
     }
     if (url.pathname === "/vehicles") {
       const regionId = (url.searchParams.get("region") || "").toLowerCase();

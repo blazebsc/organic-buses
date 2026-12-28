@@ -41,7 +41,7 @@ object NzRegions {
         TransitRegion(HORIZONS_ID, "Horizons (Palmerston North · Whanganui)", "Horizons", "https://horizons.dynamis.live/api", true, -40.356, 175.611),
         TransitRegion("newzealand-auckland-transport", "Auckland Transport", "Auckland", "https://gtfs.at.govt.nz/gtfs.zip", false, -36.8485, 174.7633),
         TransitRegion("newzealand-wellington-metlink", "Metlink (Wellington)", "Wellington", "https://static.opendata.metlink.org.nz/v1/gtfs/full.zip", false, -41.2865, 174.7762),
-        TransitRegion("newzealand-canterbury", "Metro Christchurch (Canterbury)", "Canterbury", "https://apis.metroinfo.co.nz/rti/gtfs/v1/gtfs.zip", false, -43.5321, 172.6362),
+        TransitRegion("newzealand-canterbury", "Metro Christchurch (Canterbury)", "Canterbury", "https://organicbuses.blake7.eu.org/static/canterbury.zip", false, -43.5321, 172.6362),
         TransitRegion("newzealand-baybus", "Baybus (Bay of Plenty)", "Bay of Plenty", "https://data.trilliumtransit.com/gtfs/boprc-nz/boprc-nz.zip", false, -37.6878, 176.1651),
         TransitRegion("newzealand-busit", "BusIt (Waikato)", "Waikato", "https://wrcscheduledata.blob.core.windows.net/wrcgtfs/busit-nz-public.zip", false, -37.7870, 175.2793),
         TransitRegion("newzealand-otago", "Orbus (Otago)", "Otago", "https://www.orc.govt.nz/transit/google_transit.zip", false, -45.8788, 170.5028),
