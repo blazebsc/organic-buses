@@ -66,6 +66,7 @@ data class Vehicle(
     val heading: Double = 0.0,
     val nextStopId: String = "",
     val scheduleAdherance: Int = 0,
+    val time: Long = 0,
 )
 
 @Serializable

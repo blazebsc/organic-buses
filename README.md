@@ -5,7 +5,8 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 ## Features
 
 - Live nearby departures with route colours, destination, stop name, walking distance and live flags
-- Dark map with route lines, stops and live vehicle markers
+- Swipe-down nearby sheet with active lines and an expandable inactive lines list
+- Dark map with route lines, all region stops coloured by route, and live bus markers showing seconds since last GPS ping
 - Route detail with direction toggle, stop list and next departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips

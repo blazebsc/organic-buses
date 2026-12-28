@@ -4,6 +4,7 @@ package eu.org.blake7.organicbuses
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -103,8 +105,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.dsl.convertToColor
+import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.value.LineCap
 import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.interaction.ClickResult
@@ -137,6 +143,23 @@ private fun brightColor(hex: String): Color {
     fun f(x: Float) = (x + (1f - x) * 0.45f).coerceIn(0f, 1f)
     return Color(f(c.red), f(c.green), f(c.blue), 1f)
 }
+
+private fun hexOf(c: Color): String {
+    fun h(x: Float): String = (x * 255f).roundToInt().coerceIn(0, 255).toString(16).padStart(2, '0')
+    return "#" + h(c.red) + h(c.green) + h(c.blue)
+}
+
+private fun routeDistanceMeters(route: Route, stopsById: Map<String, Stop>, lat: Double, lon: Double): Double {
+    val stopDists = route.stopIds().mapNotNull { stopsById[it] }.map { haversineMeters(lat, lon, it.lat, it.lon) }
+    if (stopDists.isNotEmpty()) return stopDists.min()
+    val e = route.extent ?: return Double.MAX_VALUE
+    val nearLat = lat.coerceIn(e.minLat, e.maxLat)
+    val nearLon = lon.coerceIn(e.minLon, e.maxLon)
+    return haversineMeters(lat, lon, nearLat, nearLon)
+}
+
+private fun insideBounds(lat: Double, lon: Double, bounds: DoubleArray): Boolean =
+    lat in (bounds[0] - 0.03)..(bounds[1] + 0.03) && lon in (bounds[2] - 0.03)..(bounds[3] + 0.03)
 
 private fun nowSecondsOfDay(): Int {
     val t = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
@@ -195,6 +218,7 @@ fun App(
         var trLoading by remember { mutableStateOf(false) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
         var recenterKey by remember { mutableStateOf(0) }
+        var sheetCollapsed by remember { mutableStateOf(false) }
         var proxyUrl by remember { mutableStateOf(normalizeProxyUrl(initialProxyUrl)) }
         var regionCentre by remember { mutableStateOf<LatLon?>(null) }
         var regionBounds by remember { mutableStateOf<DoubleArray?>(null) }
@@ -216,6 +240,10 @@ fun App(
         var destinationStopId by remember { mutableStateOf<String?>(null) }
         var searchOpen by remember { mutableStateOf(false) }
         var panelHeightPx by remember { mutableStateOf(0) }
+
+        LaunchedEffect(selectedRouteId, selectedStopId, destinationStopId) {
+            sheetCollapsed = false
+        }
 
         val user = userLocation ?: FallbackLocation
         val currentRegion = regions.firstOrNull { it.id == regionId } ?: NzRegions.builtin.first()
@@ -387,8 +415,9 @@ fun App(
             }
             ids
         }
-        val departures = remember(trips, routesById, vehicles, nowSecs, watchedStopIds) {
-            departuresByStop(trips, routesById, vehicles, nowSecs, stopFilter = watchedStopIds)
+        val activeVehicles = remember(vehicles, nowSecs) { vehicles.filter { isActiveVehicle(it) } }
+        val departures = remember(trips, routesById, activeVehicles, nowSecs, watchedStopIds) {
+            departuresByStop(trips, routesById, activeVehicles, nowSecs, stopFilter = watchedStopIds)
         }
         val nearbyRows = remember(nearby, departures) { nearbyRouteRows(nearby, departures) }
         val stopDeps: List<DepartureOption> = selectedStopId?.let { departures[it] }.orEmpty()
@@ -414,22 +443,40 @@ fun App(
             else journeys.map { localToUi(it, routesById, stopsById) }
         }
 
-        val markerVehicles: List<Pair<Vehicle, Route>> = remember(
-            vehicles, routesById, tripsById, selectedRouteId, selectedDirection?.id, nearbyRows, reference.lat, reference.lon,
-        ) {
+        val markerVehicles: List<Pair<Vehicle, Route?>> = remember(activeVehicles, routesById, selectedRouteId, regionBounds) {
             val r = selectedRoute
             if (r != null) {
-                val dirId = selectedDirection?.id
-                vehicles.filter { v -> v.routeId == r.id && (dirId == null || tripsById[v.tripId]?.directionId == dirId) }
+                activeVehicles.filter { v -> v.routeId == r.id }
                     .mapNotNull { v -> routesById[v.routeId]?.let { v to it } }
             } else {
-                val ids = nearbyRows.map { it.route.id }.toSet()
-                vehicles
-                    .filter { v -> v.routeId in ids && haversineMeters(reference.lat, reference.lon, v.location.lat, v.location.lon) <= 6000.0 }
-                    .sortedBy { v -> haversineMeters(reference.lat, reference.lon, v.location.lat, v.location.lon) }
-                    .take(40)
-                    .mapNotNull { v -> routesById[v.routeId]?.let { v to it } }
+                val bounds = regionBounds
+                activeVehicles.mapNotNull { v ->
+                    val route = routesById[v.routeId]
+                    when {
+                        route != null -> v to route
+                        bounds == null || insideBounds(v.location.lat, v.location.lon, bounds) -> v to null
+                        else -> null
+                    }
+                }
             }
+        }
+
+        val activeRouteIds = remember(nearbyRows) { nearbyRows.map { it.route.id }.toSet() }
+        val liveRouteIds = remember(activeVehicles) { activeVehicles.map { it.routeId }.toSet() }
+        val inactiveRoutes: List<Route> = remember(routes, activeRouteIds, liveRouteIds, reference.lat, reference.lon, stopsById, regionBounds) {
+            routes.filter { r ->
+                r.id !in activeRouteIds && r.id !in liveRouteIds &&
+                    routeDistanceMeters(r, stopsById, reference.lat, reference.lon) <= 3000.0
+            }.sortedWith(compareBy({ it.shortName.lowercase() }, { it.id }))
+        }
+
+        val stopColorHex: Map<String, String> = remember(routes) {
+            val m = HashMap<String, String>()
+            for (r in routes) {
+                val hex = hexOf(brightColor(r.color))
+                for (sid in r.stopIds()) m.putIfAbsent(sid, hex)
+            }
+            m
         }
 
         val styleUrl = if (dark) DarkStyleUrl else LightStyleUrl
@@ -460,8 +507,30 @@ fun App(
                 }
             }
 
+            key("all-stops") {
+                val featureList = remember(stops, stopColorHex) {
+                    stops.map { st ->
+                        val hex = stopColorHex[st.id] ?: "#9E9E9E"
+                        Feature(
+                            geometry = Point(Position(longitude = st.lon, latitude = st.lat)),
+                            properties = buildJsonObject { put("color", JsonPrimitive(hex)) },
+                        )
+                    }
+                }
+                val allSource = rememberGeoJsonSource(GeoJsonData.Features(FeatureCollection(featureList)))
+                CircleLayer(
+                    id = "all-stops",
+                    source = allSource,
+                    color = feature["color"].convertToColor(),
+                    radius = const(4.dp),
+                    opacity = const(0.95f),
+                    strokeWidth = const(1.dp),
+                    strokeColor = const(Color(0xCC000000)),
+                )
+            }
+
             if (selectedRoute != null) {
-                val color = parseColor(selectedRoute.color)
+                val color = brightColor(selectedRoute.color)
                 val shapeIds = (selectedDirection?.shapes ?: selectedRoute.directions.flatMap { it.shapes }).distinct()
                 shapeIds.forEach { sid ->
                     val shape = shapeCache[sid] ?: return@forEach
@@ -500,27 +569,8 @@ fun App(
                     CircleLayer(
                         id = "route-stops",
                         source = stopSource,
-                        color = const(Color.White),
-                        radius = const(5.dp),
-                        strokeWidth = const(2.dp),
-                        strokeColor = const(color),
-                    )
-                }
-            } else {
-                key("nearby-stops") {
-                    val pts = nearby.map { it.stop }
-                    val nearSource = rememberGeoJsonSource(
-                        GeoJsonData.Features(
-                            FeatureCollection(pts.map {
-                                Feature(geometry = Point(Position(longitude = it.lon, latitude = it.lat)), properties = null)
-                            }),
-                        ),
-                    )
-                    CircleLayer(
-                        id = "nearby-stops",
-                        source = nearSource,
-                        color = const(Color(0xFF7FD4FF)),
-                        radius = const(5.dp),
+                        color = const(color),
+                        radius = const(6.dp),
                         strokeWidth = const(2.dp),
                         strokeColor = const(Color.White),
                     )
@@ -628,7 +678,7 @@ fun App(
                                         (with(density) { pos.y.toPx() } - half).roundToInt(),
                                     )
                                 },
-                            ) { BusMarker(route) }
+                            ) { BusMarker(route, v.time) }
                         }
                     }
                 }
@@ -693,6 +743,8 @@ fun App(
                 selectedStop != null -> StopDetailPanel(
                     stop = selectedStop,
                     departures = stopDeps,
+                    collapsed = sheetCollapsed,
+                    onCollapsedChange = { sheetCollapsed = it },
                     onBack = { selectedStopId = null },
                     onRoute = { r ->
                         selectedRouteId = r.id
@@ -704,12 +756,12 @@ fun App(
                 selectedRoute != null -> {
                     val route = selectedRoute
                     val dirId = selectedDirection?.id
-                    val liveCount = vehicles.count { v ->
-                        v.routeId == route.id && (dirId == null || tripsById[v.tripId]?.directionId == dirId)
-                    }
+                    val liveCount = activeVehicles.count { v -> v.routeId == route.id }
                     RouteDetailPanel(
                         route = route,
                         directionIdx = selectedDirectionIdx.coerceIn(0, max(0, route.directions.size - 1)),
+                        collapsed = sheetCollapsed,
+                        onCollapsedChange = { sheetCollapsed = it },
                         liveCount = liveCount,
                         departures = departures.values.flatten().filter { it.route.id == route.id },
                         stopsById = stopsById,
@@ -729,6 +781,8 @@ fun App(
                 destinationStop != null -> JourneyPanel(
                     destination = destinationStop,
                     journeys = uiJourneys,
+                    collapsed = sheetCollapsed,
+                    onCollapsedChange = { sheetCollapsed = it },
                     loading = trLoading,
                     onBack = { destinationStopId = null },
                     onOpen = { j ->
@@ -745,13 +799,16 @@ fun App(
                 )
                 else -> HomePanel(
                     rows = nearbyRows,
+                    inactiveRoutes = inactiveRoutes,
                     stopsById = stopsById,
+                    collapsed = sheetCollapsed,
+                    onCollapsedChange = { sheetCollapsed = it },
                     favorites = favorites,
                     loading = loading,
                     error = error,
                     referenceLabel = referenceLabel,
                     nearbyDists = nearbyDists,
-                    scheduledOnly = regionId != NzRegions.HORIZONS_ID && vehicles.isEmpty(),
+                    scheduledOnly = regionId != NzRegions.HORIZONS_ID && activeVehicles.isEmpty(),
                     onToggleFavorite = { id ->
                         favorites = if (id in favorites) favorites - id else favorites + id
                         onFavoritesChanged(favorites)
@@ -759,6 +816,12 @@ fun App(
                     onSelect = { dep ->
                         selectedRouteId = dep.route.id
                         selectedDirectionIdx = dep.route.directions.indexOfFirst { it.id == dep.directionId }.coerceAtLeast(0)
+                        selectedStopId = null
+                        destinationStopId = null
+                    },
+                    onSelectRoute = { r ->
+                        selectedRouteId = r.id
+                        selectedDirectionIdx = 0
                         selectedStopId = null
                         destinationStopId = null
                     },
@@ -946,23 +1009,62 @@ private fun RegionPickerOverlay(
 @Composable
 private fun BottomPanel(
     maxHeight: Int = 600,
+    collapsed: Boolean = false,
+    onCollapsedChange: (Boolean) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight.dp),
+        modifier = Modifier.fillMaxWidth().then(if (collapsed) Modifier else Modifier.heightIn(max = maxHeight.dp)),
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         color = PanelBg,
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
-            content = content,
-        )
+        Column(Modifier.fillMaxWidth()) {
+            var dragTotal by remember { mutableStateOf(0f) }
+            Box(
+                Modifier.fillMaxWidth()
+                    .pointerInput(collapsed) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragTotal = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragTotal += dragAmount
+                                if (!collapsed && dragTotal > 50f) {
+                                    onCollapsedChange(true)
+                                    dragTotal = 0f
+                                } else if (collapsed && dragTotal < -50f) {
+                                    onCollapsedChange(false)
+                                    dragTotal = 0f
+                                }
+                            },
+                        )
+                    }
+                    .clickable { onCollapsedChange(!collapsed) }
+                    .padding(top = 10.dp, bottom = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.width(42.dp).height(5.dp).background(Color(0x66FFFFFF), RoundedCornerShape(3.dp)))
+            }
+            if (collapsed) {
+                Box(
+                    Modifier.fillMaxWidth().clickable { onCollapsedChange(false) }.padding(bottom = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Swipe up for details", color = Muted, fontSize = 12.sp)
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
+                    content = content,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun HomePanel(
     rows: List<DepartureOption>,
+    inactiveRoutes: List<Route>,
     stopsById: Map<String, Stop>,
     favorites: Set<String>,
     loading: Boolean,
@@ -972,10 +1074,14 @@ private fun HomePanel(
     scheduledOnly: Boolean,
     onToggleFavorite: (String) -> Unit,
     onSelect: (DepartureOption) -> Unit,
+    onSelectRoute: (Route) -> Unit,
     onSearch: () -> Unit,
+    collapsed: Boolean,
+    onCollapsedChange: (Boolean) -> Unit,
 ) {
+    var showInactive by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel(maxHeight = 430) {
+        BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Surface(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().clickable { onSearch() },
                 shape = RoundedCornerShape(16.dp),
@@ -1016,27 +1122,76 @@ private fun HomePanel(
                 loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Color(0xFF35C46B))
                 }
-                rows.isEmpty() -> Text(
-                    "No upcoming departures nearby",
-                    color = Muted,
-                    modifier = Modifier.padding(16.dp),
-                )
                 else -> {
-                    val sorted = rows.sortedWith(compareBy({ it.route.id !in favorites }, { it.etaSecs }))
-                    sorted.forEach { dep ->
-                        key(dep.route.id + dep.stopId) {
-                            NearbyRow(
-                                dep = dep,
-                                stop = stopsById[dep.stopId],
-                                meters = nearbyDists[dep.stopId],
-                                favorite = dep.route.id in favorites,
-                                onToggleFavorite = { onToggleFavorite(dep.route.id) },
-                                onClick = { onSelect(dep) },
-                            )
+                    if (rows.isEmpty()) {
+                        Text(
+                            "No upcoming departures nearby",
+                            color = Muted,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    } else {
+                        val sorted = rows.sortedWith(compareBy({ it.route.id !in favorites }, { it.etaSecs }))
+                        sorted.forEach { dep ->
+                            key(dep.route.id + dep.stopId) {
+                                NearbyRow(
+                                    dep = dep,
+                                    stop = stopsById[dep.stopId],
+                                    meters = nearbyDists[dep.stopId],
+                                    favorite = dep.route.id in favorites,
+                                    onToggleFavorite = { onToggleFavorite(dep.route.id) },
+                                    onClick = { onSelect(dep) },
+                                )
+                            }
                         }
                     }
                 }
             }
+            if (!loading && error == null && inactiveRoutes.isNotEmpty()) {
+                Box(
+                    Modifier.fillMaxWidth().clickable { showInactive = !showInactive }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (showInactive) "Hide inactive lines" else "Show inactive lines",
+                        color = Color(0xFF7FD4FF),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (showInactive) {
+                    inactiveRoutes.forEach { r ->
+                        key("inactive-" + r.id) { InactiveRouteRow(r) { onSelectRoute(r) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InactiveRouteRow(route: Route, onClick: () -> Unit) {
+    val base = parseColor(route.color)
+    val bright = brightColor(route.color)
+    val dest = route.directions.firstOrNull()?.title?.removePrefix("To ").orEmpty()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(base.copy(alpha = 0.10f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(route.shortName.ifBlank { route.id }, color = bright, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            if (dest.isNotBlank()) {
+                Text("→ $dest", color = bright.copy(alpha = 0.85f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(route.longName.ifBlank { "No service right now" }, color = Color(0xFFA7B2BD), fontSize = 12.sp)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("–", color = bright.copy(alpha = 0.6f), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text("inactive", color = Muted, fontSize = 10.sp)
         }
     }
 }
@@ -1096,7 +1251,7 @@ private fun NearbyRow(
 
 @Composable
 private fun RouteBadge(route: Route, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = parseColor(route.color)) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = brightColor(route.color)) {
         Text(
             route.shortName.ifBlank { route.id },
             color = parseColor(route.textColor),
@@ -1119,9 +1274,11 @@ private fun RouteDetailPanel(
     onDirection: (Int) -> Unit,
     onStop: (String) -> Unit,
     onBack: () -> Unit,
+    collapsed: Boolean,
+    onCollapsedChange: (Boolean) -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel(maxHeight = 430) {
+        BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1206,9 +1363,11 @@ private fun StopDetailPanel(
     departures: List<DepartureOption>,
     onBack: () -> Unit,
     onRoute: (Route) -> Unit,
+    collapsed: Boolean,
+    onCollapsedChange: (Boolean) -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel(maxHeight = 390) {
+        BottomPanel(maxHeight = 390, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1354,9 +1513,11 @@ private fun JourneyPanel(
     loading: Boolean,
     onBack: () -> Unit,
     onOpen: (UiJourney) -> Unit,
+    collapsed: Boolean,
+    onCollapsedChange: (Boolean) -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        BottomPanel(maxHeight = 430) {
+        BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Row(
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1537,21 +1698,52 @@ private fun MapControlButton(onClick: () -> Unit, content: @Composable () -> Uni
     }
 }
 
+private fun epochSecondsNow(): Long = Clock.System.now().toEpochMilliseconds() / 1000
+
+private fun isActiveVehicle(v: Vehicle): Boolean {
+    if (v.time <= 0L) return true
+    return epochSecondsNow() - v.time <= 300L
+}
+
 @Composable
-private fun BusMarker(route: Route) {
-    val bg = parseColor(route.color)
-    val fg = parseColor(route.textColor)
-    Box(
-        Modifier.size(28.dp)
-            .background(bg, CircleShape)
-            .border(2.dp, Color.White, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Filled.DirectionsBus,
-            contentDescription = "Bus",
-            tint = fg,
-            modifier = Modifier.size(15.dp),
-        )
+private fun BusMarker(route: Route?, timeSecs: Long) {
+    val bg = if (route != null) brightColor(route.color) else Color(0xFF5B6672)
+    val fg = if (route != null) parseColor(route.textColor) else Color.White
+    var age by remember(timeSecs) {
+        mutableStateOf(if (timeSecs > 0) (epochSecondsNow() - timeSecs).coerceAtLeast(0) else -1L)
+    }
+    if (timeSecs > 0) {
+        LaunchedEffect(timeSecs) {
+            while (true) {
+                age = (epochSecondsNow() - timeSecs).coerceAtLeast(0)
+                delay(1000)
+            }
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(28.dp)
+                .background(bg, CircleShape)
+                .border(2.dp, Color.White, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.DirectionsBus,
+                contentDescription = "Bus",
+                tint = fg,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+        if (age >= 0) {
+            Text(
+                "${age}s",
+                color = if (age <= 30) Color(0xFFC8F7D4) else Color(0xFFFFD59E),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 1.dp)
+                    .background(Color(0xCC000000), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 3.dp),
+            )
+        }
     }
 }

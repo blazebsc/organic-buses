@@ -181,6 +181,7 @@ export function parseVehiclePositions(buffer) {
     const bearingF = first(pf, 3);
     const speedF = first(pf, 5);
     const stopF = first(vp, 7);
+    const timeF = first(vp, 5);
     const vehField = first(vp, 8);
     let vehicleId = "";
     if (vehField) {
@@ -209,6 +210,7 @@ export function parseVehiclePositions(buffer) {
       heading: bearingF ? float(bearingF.v) : 0,
       nextStopId: stopF ? text(stopF.v) : "",
       scheduleAdherance: 0,
+      time: timeF ? timeF.v : 0,
     });
   }
   return vehicles;

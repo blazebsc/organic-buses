@@ -30,7 +30,7 @@ function floatField(field, f) {
 
 const trip = [...strField(1, "trip-42"), ...strField(5, "route-7")];
 const pos = [...floatField(1, -40.35), ...floatField(2, 175.61), ...floatField(3, 90), ...floatField(5, 8.5)];
-const vehicle = [...bytesField(1, trip), ...bytesField(2, pos), ...strField(7, "stop-9"), ...bytesField(8, strField(1, "bus-1"))];
+const vehicle = [...bytesField(1, trip), ...bytesField(2, pos), ...strField(7, "stop-9"), ...bytesField(8, strField(1, "bus-1")), ...varintField(5, 1798435000)];
 const entity = [...strField(1, "e1"), ...bytesField(4, vehicle)];
 const feed = Uint8Array.from(bytesField(2, entity));
 
@@ -43,6 +43,7 @@ assert.strictEqual(parsed[0].nextStopId, "stop-9");
 assert.ok(Math.abs(parsed[0].location.lat + 40.35) < 1e-4);
 assert.ok(Math.abs(parsed[0].location.lon - 175.61) < 1e-4);
 assert.strictEqual(parsed[0].speed, 8.5);
+assert.strictEqual(parsed[0].time, 1798435000);
 
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);
