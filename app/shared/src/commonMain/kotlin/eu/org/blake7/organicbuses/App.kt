@@ -661,7 +661,7 @@ fun App(
         val referenceLabel = when {
             useUser -> LocalAppStrings.current.nearYou
             regionId == NzRegions.HORIZONS_ID -> "Near Palmerston North city centre"
-            else -> "Near ${currentRegion.shortName}"
+            else -> LocalAppStrings.current.near(currentRegion.shortName)
         }
         LaunchedEffect(regionId, reference.lat, reference.lon) {
             bikeNetworkName = null
@@ -2492,7 +2492,7 @@ private fun RouteDetailPanel(
                             modifier = Modifier.clickable { onDirection(i) },
                         ) {
                             Text(
-                                route.directions[i].title.ifBlank { "Direction ${i + 1}" },
+                                route.directions[i].title.ifBlank { LocalAppStrings.current.directionNumber(i + 1) },
                                 color = if (selected) brightColor(route.color) else Color(0xFFC9D3DC),
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = 13.sp,
@@ -2639,7 +2639,7 @@ private fun StopDetailPanel(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(stop.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    if (stop.code.isNotBlank()) Text("Stop ${stop.code}", color = Muted, fontSize = 12.sp)
+                    if (stop.code.isNotBlank()) Text(LocalAppStrings.current.stopCode(stop.code), color = Muted, fontSize = 12.sp)
                 }
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
@@ -2804,7 +2804,7 @@ private fun JourneyPanel(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(LocalAppStrings.current.tripSteps, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("To ${destination.name}", color = Muted, fontSize = 12.sp)
+                        Text(LocalAppStrings.current.toDestination(destination.name), color = Muted, fontSize = 12.sp)
                     }
                 }
                 Rule()
@@ -2855,7 +2855,7 @@ private fun JourneyPanel(
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Walk ${leg.durationMin} min", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(LocalAppStrings.current.walkMinutes(leg.durationMin), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text("${leg.fromName} → ${leg.toName}", color = Muted, fontSize = 12.sp)
                                 if (leg.startHm.isNotBlank() || leg.endHm.isNotBlank()) {
                                     Text("${leg.startHm} → ${leg.endHm}", color = Muted, fontSize = 11.sp)
@@ -2882,7 +2882,7 @@ private fun JourneyPanel(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    "Board ${leg.routeShortName} toward ${leg.headsign}",
+                                    LocalAppStrings.current.boardToward(leg.routeShortName, leg.headsign),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
@@ -2893,7 +2893,7 @@ private fun JourneyPanel(
                                     color = Muted,
                                     fontSize = 12.sp,
                                 )
-                                Text("Get off at ${leg.toName}", color = Color(0xFFD7DEE5), fontSize = 12.sp)
+                                Text(LocalAppStrings.current.getOffAt(leg.toName), color = Color(0xFFD7DEE5), fontSize = 12.sp)
                                 if (leg.realTime) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
@@ -2982,14 +2982,14 @@ private fun JourneyPanel(
                         Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(LocalAppStrings.current.toDestination(destination.name), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
-                            if (destination.code.isNotBlank()) "Stop ${destination.code}" else LocalAppStrings.current.destination,
+                            if (destination.code.isNotBlank()) LocalAppStrings.current.stopCode(destination.code) else LocalAppStrings.current.destination,
                             color = Muted,
                             fontSize = 12.sp,
                         )
                         if (originName != null) {
-                            Text("From $originName", color = Color(0xFF7FD4FF), fontSize = 11.sp)
+                            Text(LocalAppStrings.current.fromOrigin(originName), color = Color(0xFF7FD4FF), fontSize = 11.sp)
                         }
                     }
                 }
@@ -3086,7 +3086,7 @@ private fun JourneyPanel(
                             }
                             j.legs.forEach { leg ->
                                 val label = if (leg.mode == "WALK")
-                                    "Walk ${leg.durationMin} min · ${leg.fromName} → ${leg.toName}"
+                                    LocalAppStrings.current.walkLeg(leg.durationMin, leg.fromName, leg.toName)
                                 else
                                     "${leg.routeShortName} → ${leg.headsign} · ${leg.fromName} → ${leg.toName}"
                                 Text(label, color = Muted, fontSize = 12.sp)

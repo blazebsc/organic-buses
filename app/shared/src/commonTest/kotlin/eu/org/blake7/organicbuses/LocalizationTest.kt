@@ -15,6 +15,18 @@ class LocalizationTest {
     }
 
     @Test
+    fun formatsDynamicStringsPerLanguage() {
+        assertEquals("To Cairns", EnglishStrings.toDestination("Cairns"))
+        assertEquals("A Cairns", SpanishStrings.toDestination("Cairns"))
+        assertEquals("Direction 2", EnglishStrings.directionNumber(2))
+        assertEquals("Dirección 2", SpanishStrings.directionNumber(2))
+        assertEquals("Board 107 toward Terrace End", EnglishStrings.boardToward("107", "Terrace End"))
+        assertEquals("Tomar 107 hacia Terrace End", SpanishStrings.boardToward("107", "Terrace End"))
+        assertEquals("Caminar 5 min", SpanishStrings.walkMinutes(5))
+        assertEquals("Bajarse en Main St", SpanishStrings.getOffAt("Main St"))
+    }
+
+    @Test
     fun allLocalizedFieldsAreNonBlank() {
         for (strings in listOf(EnglishStrings, SpanishStrings)) {
             val fields = listOf(

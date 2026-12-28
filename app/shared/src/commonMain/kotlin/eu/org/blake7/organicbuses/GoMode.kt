@@ -111,7 +111,7 @@ internal fun GoModeOverlay(
                 Column(Modifier.weight(1f)) {
                     Text("GO", color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                     Text(
-                        if (destinationName.isNotBlank()) "To $destinationName" else strings.goTripGuidance,
+                        if (destinationName.isNotBlank()) strings.toDestination(destinationName) else strings.goTripGuidance,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
@@ -333,7 +333,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Walk ${leg.durationMin} min",
+                        LocalAppStrings.current.walkMinutes(leg.durationMin),
                         color = if (done) Muted else Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -369,7 +369,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (leg.headsign.isNotBlank()) "toward ${leg.headsign}" else "to ${leg.toName}",
+                        if (leg.headsign.isNotBlank()) LocalAppStrings.current.toward(leg.headsign) else "to ${leg.toName}",
                         color = if (done) Muted else Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
@@ -382,7 +382,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    "Board at ${leg.fromName.ifBlank { "stop" }} · get off at ${leg.toName.ifBlank { "your stop" }}",
+                    LocalAppStrings.current.boardGetOff(leg.fromName.ifBlank { "stop" }, leg.toName.ifBlank { "your stop" }),
                     color = Color(0xFFD7DEE5),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp),

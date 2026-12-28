@@ -93,7 +93,24 @@ internal data class AppStrings(
     val goGetOffSoon: String,
     val goTimeToLeave: String,
     val goAlmostThere: String,
-)
+) {
+    private val isSpanish: Boolean get() = languageTag.startsWith("es")
+
+    fun toDestination(name: String): String = if (isSpanish) "A $name" else "To $name"
+    fun fromOrigin(name: String): String = if (isSpanish) "Desde $name" else "From $name"
+    fun stopCode(code: String): String = if (isSpanish) "Parada $code" else "Stop $code"
+    fun directionNumber(n: Int): String = if (isSpanish) "Dirección $n" else "Direction $n"
+    fun walkMinutes(min: Int): String = if (isSpanish) "Caminar $min min" else "Walk $min min"
+    fun walkLeg(min: Int, from: String, to: String): String = "${walkMinutes(min)} · $from → $to"
+    fun boardToward(route: String, headsign: String): String =
+        if (isSpanish) "Tomar $route hacia $headsign" else "Board $route toward $headsign"
+    fun boardAt(stop: String): String = if (isSpanish) "Subir en $stop" else "Board at $stop"
+    fun getOffAt(stop: String): String = if (isSpanish) "Bajarse en $stop" else "Get off at $stop"
+    fun boardGetOff(from: String, to: String): String =
+        if (isSpanish) "Sube en $from · baja en $to" else "Board at $from · get off at $to"
+    fun near(place: String): String = if (isSpanish) "Cerca de $place" else "Near $place"
+    fun toward(headsign: String): String = if (isSpanish) "hacia $headsign" else "toward $headsign"
+}
 
 internal val EnglishStrings = AppStrings(
     languageTag = "en",
