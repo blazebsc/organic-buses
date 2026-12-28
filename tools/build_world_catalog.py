@@ -54,7 +54,7 @@ def main():
             schedules[str(d["mdb_source_id"])] = d
 
     # Keyless realtime feeds keyed by the static schedule they reference.
-    rt = defaultdict(lambda: {"vp": [], "tu": []})
+    rt = defaultdict(lambda: {"vp": [], "tu": [], "sa": []})
     for path in glob.glob(os.path.join(mdb, "catalogs/sources/gtfs/realtime/*.json")):
         d = json.load(open(path))
         urls = d.get("urls") or {}
@@ -68,7 +68,7 @@ def main():
             if sid not in schedules:
                 continue
             for entity in d.get("entity_type") or []:
-                if entity in ("vp", "tu"):
+                if entity in ("vp", "tu", "sa"):
                     rt[sid][entity].append(link)
 
     # Choose display names, disambiguating duplicate places with the provider name.
@@ -114,6 +114,7 @@ def main():
             "lon": lon,
             "vp": rt[sid]["vp"][0] if rt[sid]["vp"] else None,
             "tu": rt[sid]["tu"][0] if rt[sid]["tu"] else None,
+            "sa": rt[sid]["sa"][0] if rt[sid]["sa"] else None,
         })
 
     regions = []
@@ -139,7 +140,59 @@ def main():
             item["vp"] = r["vp"]
         if r["tu"]:
             item["tu"] = r["tu"]
+        if r["sa"]:
+            item["sa"] = r["sa"]
         regions.append(item)
+
+    # Merge extra static regions from Organic Maps gtfs-osm-matcher (e.g. many Japanese cities).
+    used_sources = {r["source"] for r in regions}
+    for d in schedules.values():
+        urls = d.get("urls") or {}
+        for k in ("direct_download", "latest"):
+            if urls.get(k):
+                used_sources.add(urls[k])
+    prefix_map = {
+        "japan": ("JP", "Japan"), "espania": ("ES", "Spain"), "spain": ("ES", "Spain"),
+        "canada": ("CA", "Canada"), "us": ("US", "United States"), "australia": ("AU", "Australia"),
+        "france": ("FR", "France"), "italy": ("IT", "Italy"), "malaysia": ("MY", "Malaysia"),
+        "quebec": ("CA", "Canada"), "lithuania": ("LT", "Lithuania"), "belgium": ("BE", "Belgium"),
+        "czech": ("CZ", "Czechia"), "germany": ("DE", "Germany"), "turkey": ("TR", "Turkey"),
+        "krakow": ("PL", "Poland"), "montreal": ("CA", "Canada"), "portugal": ("PT", "Portugal"),
+        "finland": ("FI", "Finland"), "greece": ("GR", "Greece"), "poland": ("PL", "Poland"),
+        "romania": ("RO", "Romania"), "russia": ("RU", "Russia"), "toronto": ("CA", "Canada"),
+        "ukraine": ("UA", "Ukraine"), "austria": ("AT", "Austria"), "brasil": ("BR", "Brazil"),
+        "bulgaria": ("BG", "Bulgaria"), "burgos": ("ES", "Spain"), "calgary": ("CA", "Canada"),
+        "catalonia": ("ES", "Spain"), "chile": ("CL", "Chile"), "denmark": ("DK", "Denmark"),
+        "edmonton": ("CA", "Canada"), "egypt": ("EG", "Egypt"), "england": ("GB", "United Kingdom"),
+        "estonia": ("EE", "Estonia"), "fredricton": ("CA", "Canada"), "grande": ("BR", "Brazil"),
+    }
+    try:
+        report = json.load(urllib.request.urlopen(urllib.request.Request(
+            "https://pt.organicmaps.app/data/match-report.json", headers={"User-Agent": "OrganicBuses-catalog"})))
+        added = 0
+        for r in report.get("matchedRegions") or []:
+            rid = r.get("region") or ""
+            source = r.get("source") or ""
+            if not rid or not source.startswith("https://") or rid.startswith("newzealand-") or source in used_sources:
+                continue
+            prefix, _, rest = rid.partition("-")
+            cc, country = prefix_map.get(prefix, ("", prefix.replace("espania", "spain").title()))
+            place = rest.replace("-", " ").strip().title() if rest else rid.title()
+            name = f"{place}, {country}" if country else place
+            regions.append({
+                "id": f"om-{rid}",
+                "name": name,
+                "shortName": place,
+                "provider": r.get("credit") or "Organic Maps matcher",
+                "country": country,
+                "cc": cc,
+                "source": source,
+            })
+            used_sources.add(source)
+            added += 1
+        print("Organic Maps extra regions:", added)
+    except Exception as e:
+        print("Organic Maps merge skipped:", e)
 
     regions.sort(key=lambda x: (x["country"].lower(), x["name"].lower(), x["id"]))
     catalog = {

@@ -17,6 +17,7 @@ data class TransitRegion(
     val centerLon: Double?,
     val liveVehicleUrl: String? = null,
     val liveTripUrl: String? = null,
+    val liveAlertsUrl: String? = null,
     val provider: String = "",
     val country: String = "",
 )
@@ -58,6 +59,7 @@ private data class WorldRegion(
     val source: String = "",
     val vp: String? = null,
     val tu: String? = null,
+    val sa: String? = null,
 )
 
 object NzRegions {
@@ -129,6 +131,7 @@ object NzRegions {
                     centerLon = r.lon,
                     liveVehicleUrl = r.vp?.takeIf { it.isNotBlank() },
                     liveTripUrl = r.tu?.takeIf { it.isNotBlank() },
+                    liveAlertsUrl = r.sa?.takeIf { it.isNotBlank() },
                     provider = r.provider,
                     country = r.country,
                 )

@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import worker, { joinRideGuideVehicles, normalizeGtfsRt, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseVehiclePositions } from "./src/index.js";
+import worker, { joinRideGuideVehicles, normalizeGtfsRt, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseServiceAlerts, parseVehiclePositions } from "./src/index.js";
 
 function varint(n) {
   const out = [];
@@ -92,6 +92,21 @@ assert.strictEqual(gNorm.length, 1);
 assert.strictEqual(gNorm[0].routeId, "gr9");
 assert.strictEqual(gNorm[0].tripId, "gt9");
 assert.strictEqual(gNorm[0].time, 1798439000);
+
+const alertTime = [...bytesField(1, varintField(2, 1798430000)), ...bytesField(2, strField(2, "route-9"))];
+const alertMsg = [
+  ...bytesField(1, alertTime),
+  ...bytesField(5, strField(2, "route-9")),
+  ...bytesField(10, bytesField(1, [...strField(1, "Detour on Route 9"), ...strField(2, "en")])),
+  ...bytesField(11, bytesField(1, [...strField(1, "Use stop 12 instead"), ...strField(2, "en")])),
+];
+const alertFeed = Uint8Array.from(bytesField(2, [...strField(1, "a1"), ...bytesField(5, alertMsg)]));
+const alerts = parseServiceAlerts(alertFeed);
+assert.strictEqual(alerts.length, 1);
+assert.strictEqual(alerts[0].id, "a1");
+assert.strictEqual(alerts[0].header, "Detour on Route 9");
+assert.strictEqual(alerts[0].description, "Use stop 12 instead");
+assert.deepStrictEqual(alerts[0].routeIds, ["route-9"]);
 
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);

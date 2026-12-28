@@ -72,5 +72,18 @@ data class Vehicle(
 @Serializable
 data class VehicleLocation(val lat: Double, val lon: Double)
 
+@Serializable
+data class ServiceAlert(
+    val id: String = "",
+    val header: String = "",
+    val description: String = "",
+    val effect: String = "",
+    val cause: String = "",
+    val routeIds: List<String> = emptyList(),
+    val stopIds: List<String> = emptyList(),
+    val start: Long = 0,
+    val end: Long = 0,
+)
+
 /** Stops served by a route (deduped, in first-appearance order across its directions). */
 fun Route.stopIds(): List<String> = directions.flatMap { d -> d.stops.map { it.id } }.distinct()

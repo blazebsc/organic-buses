@@ -478,6 +478,137 @@ async function fetchJsonUpstream(url) {
   return parseJsonGtfsRtVehicles(await upstream.json());
 }
 
+const ALERT_EFFECTS = {
+  1: "NO_SERVICE", 2: "REDUCED_SERVICE", 3: "SIGNIFICANT_DELAYS", 4: "DETOUR",
+  5: "ADDITIONAL_SERVICE", 6: "MODIFIED_SERVICE", 7: "OTHER_EFFECT", 8: "UNKNOWN_EFFECT",
+  9: "STOP_MOVED", 10: "NO_EFFECT", 11: "ACCESSIBILITY_ISSUE",
+};
+const ALERT_CAUSES = {
+  1: "UNKNOWN_CAUSE", 2: "OTHER_CAUSE", 3: "TECHNICAL_PROBLEM", 4: "STRIKE", 5: "DEMONSTRATION",
+  6: "ACCIDENT", 7: "HOLIDAY", 8: "WEATHER", 9: "MAINTENANCE", 10: "CONSTRUCTION",
+  11: "POLICE_ACTIVITY", 12: "MEDICAL_EMERGENCY",
+};
+
+function translatedText(field) {
+  if (!field) return "";
+  let fallback = "";
+  for (const tr of all(fields(field.v), 1)) {
+    const tf = fields(tr.v);
+    const txt = first(tf, 1);
+    if (!txt) continue;
+    const value = text(txt.v);
+    const lang = first(tf, 2);
+    if (lang && text(lang.v).toLowerCase().startsWith("en")) return value;
+    if (!fallback) fallback = value;
+  }
+  return fallback;
+}
+
+function parseAlertEntity(entFields) {
+  const idF = first(entFields, 1);
+  const alertF = first(entFields, 5);
+  if (!alertF) return null;
+  const alert = fields(alertF.v);
+  let start = 0;
+  let end = 0;
+  for (const period of all(alert, 1)) {
+    const pf = fields(period.v);
+    const st = first(pf, 1);
+    const en = first(pf, 2);
+    if (st && typeof st.v === "number") start = st.v;
+    if (en && typeof en.v === "number") end = en.v;
+    if (start || end) break;
+  }
+  const routeIds = [];
+  const stopIds = [];
+  for (const ie of all(alert, 5)) {
+    const ef = fields(ie.v);
+    const r = first(ef, 2);
+    const st = first(ef, 5);
+    if (r) routeIds.push(text(r.v));
+    if (st) stopIds.push(text(st.v));
+  }
+  const causeF = first(alert, 6);
+  const effectF = first(alert, 7);
+  const header = translatedText(first(alert, 10));
+  const description = translatedText(first(alert, 11));
+  if (!header && !description) return null;
+  return {
+    id: idF ? text(idF.v) : "",
+    header,
+    description,
+    effect: effectF ? (ALERT_EFFECTS[effectF.v] || String(effectF.v)) : "",
+    cause: causeF ? (ALERT_CAUSES[causeF.v] || String(causeF.v)) : "",
+    routeIds,
+    stopIds,
+    start: start || 0,
+    end: end || 0,
+  };
+}
+
+export function parseServiceAlerts(buffer) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const feed = fields(bytes);
+  const out = [];
+  for (const ent of all(feed, 2)) {
+    if (ent.wire !== 2) continue;
+    const a = parseAlertEntity(fields(ent.v));
+    if (a) out.push(a);
+  }
+  return out;
+}
+
+export function parseJsonGtfsRtAlerts(obj) {
+  const entities = (obj && Array.isArray(obj.entity)) ? obj.entity : [];
+  const out = [];
+  for (const ent of entities) {
+    const a = ent && ent.alert;
+    if (!a) continue;
+    const pickText = (v) => {
+      if (!v) return "";
+      if (typeof v === "string") return v;
+      if (Array.isArray(v.translation)) {
+        const en = v.translation.find((t) => String(t.language || "").toLowerCase().startsWith("en"));
+        const t = en || v.translation[0];
+        return t && t.text ? String(t.text) : "";
+      }
+      return "";
+    };
+    const header = pickText(a.header_text || a.headerText);
+    const description = pickText(a.description_text || a.descriptionText);
+    if (!header && !description) continue;
+    const period = (a.active_period || a.activePeriod || [])[0] || {};
+    const routes = [];
+    const stops = [];
+    for (const ie of (a.informed_entity || a.informedEntity || [])) {
+      if (ie.route_id || ie.routeId) routes.push(String(ie.route_id || ie.routeId));
+      if (ie.stop_id || ie.stopId) stops.push(String(ie.stop_id || ie.stopId));
+    }
+    out.push({
+      id: ent.id != null ? String(ent.id) : "",
+      header,
+      description,
+      effect: String(a.effect || ""),
+      cause: String(a.cause || ""),
+      routeIds: routes,
+      stopIds: stops,
+      start: Number(period.start || 0),
+      end: Number(period.end || 0),
+    });
+  }
+  return out;
+}
+
+async function fetchAlerts(url) {
+  const resp = await fetch(url, {
+    headers: { Accept: "*/*", "Accept-Encoding": "identity", "User-Agent": "OrganicBuses/1.0 Alerts" },
+  });
+  if (!resp.ok) throw new Error("alerts upstream returned " + resp.status);
+  const bytes = await readBodyBytes(resp);
+  if (looksLikeJson(bytes)) return parseJsonGtfsRtAlerts(JSON.parse(new TextDecoder().decode(bytes)));
+  return parseServiceAlerts(bytes);
+}
+
 function secondsNowInZone(tz) {
   try {
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -705,6 +836,15 @@ export default {
         });
       } catch (e) {
         return json({ error: "upstream fetch failed", detail: String(e) }, 502);
+      }
+    }
+    if (url.pathname === "/alerts") {
+      const alertUrl = validFeedUrl(url.searchParams.get("url"));
+      if (!alertUrl) return json({ error: "valid http(s) alerts url required" }, 400);
+      try {
+        return json(await fetchAlerts(alertUrl.toString()));
+      } catch (e) {
+        return json({ error: "alerts fetch failed", detail: String(e) }, 502);
       }
     }
     if (url.pathname === "/gtfsrt") {

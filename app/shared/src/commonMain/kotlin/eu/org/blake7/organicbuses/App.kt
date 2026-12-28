@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +88,7 @@ import eu.org.blake7.organicbuses.core.LatLon
 import eu.org.blake7.organicbuses.core.LiveProxyApi
 import eu.org.blake7.organicbuses.core.NzRegions
 import eu.org.blake7.organicbuses.core.Route
+import eu.org.blake7.organicbuses.core.ServiceAlert
 import eu.org.blake7.organicbuses.core.Shape
 import eu.org.blake7.organicbuses.core.Stop
 import eu.org.blake7.organicbuses.core.TransitRegion
@@ -290,6 +293,7 @@ fun App(
         var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
         var trips by remember { mutableStateOf<List<Trip>>(emptyList()) }
         var vehicles by remember { mutableStateOf<List<Vehicle>>(emptyList()) }
+        var alerts by remember { mutableStateOf<List<ServiceAlert>>(emptyList()) }
         var loading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
         var regionTimezone by remember { mutableStateOf("Pacific/Auckland") }
@@ -313,6 +317,7 @@ fun App(
         val currentRegion = regions.firstOrNull { it.id == regionId } ?: NzRegions.builtin.first()
         val currentLiveVehicleUrl = currentRegion.liveVehicleUrl
         val currentLiveTripUrl = currentRegion.liveTripUrl
+        val currentLiveAlertsUrl = currentRegion.liveAlertsUrl
         val regionTimeZone = remember(regionTimezone) { zoneOf(regionTimezone) }
 
         BackHandler(
@@ -355,6 +360,7 @@ fun App(
             stops = emptyList()
             trips = emptyList()
             vehicles = emptyList()
+            alerts = emptyList()
             shapeCache.clear()
             selectedRouteId = null
             selectedStopId = null
@@ -451,6 +457,16 @@ fun App(
             while (true) {
                 nowSecs = nowSecondsOfDay(regionTimeZone)
                 delay(15_000)
+            }
+        }
+
+        LaunchedEffect(regionId, currentLiveAlertsUrl) {
+            alerts = emptyList()
+            val url = currentLiveAlertsUrl ?: return@LaunchedEffect
+            val api = LiveProxyApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
+            while (true) {
+                runCatching { api.alerts(url) }.onSuccess { alerts = it }
+                delay(60_000)
             }
         }
 
@@ -571,6 +587,11 @@ fun App(
                     }
                 }
             }
+        }
+
+        val activeAlerts = remember(alerts, nowSecs) {
+            val now = epochSecondsNow()
+            alerts.filter { a -> (a.start == 0L || a.start <= now) && (a.end == 0L || a.end >= now) }
         }
 
         val liveAvailable = currentRegion.live ||
@@ -961,6 +982,7 @@ fun App(
                 else -> HomePanel(
                     rows = nearbyRows,
                     inactiveRoutes = inactiveLines,
+                    alerts = activeAlerts,
                     stopsById = stopsById,
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
@@ -1046,6 +1068,8 @@ fun App(
     }
 }
 
+private data class CityGroup(val label: String, val regions: List<TransitRegion>)
+
 @Composable
 private fun RegionPickerOverlay(
     regions: List<TransitRegion>,
@@ -1062,8 +1086,10 @@ private fun RegionPickerOverlay(
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCountry by remember { mutableStateOf<String?>(null) }
+    var selectedPlace by remember { mutableStateOf<String?>(null) }
     val q = query.trim().lowercase()
     val searching = q.isNotEmpty()
+    val tokens = remember(q) { q.split(" ").filter { it.isNotEmpty() } }
 
     val countryRows = remember(regions, proxyEnabled) {
         regions.groupBy { it.country.ifBlank { "Other" } }
@@ -1076,19 +1102,58 @@ private fun RegionPickerOverlay(
             }
             .sortedWith(compareBy({ it.first != "New Zealand" }, { it.first.lowercase() }))
     }
-    val regionRows = remember(regions, selectedCountry, q) {
-        when {
-            q.isNotEmpty() -> regions.filter { r ->
-                r.name.lowercase().contains(q) || r.provider.lowercase().contains(q) ||
-                    r.country.lowercase().contains(q) || r.shortName.lowercase().contains(q)
+    val rankedRegions = remember(regions, tokens, q, proxyEnabled) {
+        if (q.isEmpty()) emptyList()
+        else regions.mapNotNull { r ->
+            val name = r.name.lowercase()
+            val place = r.shortName.lowercase()
+            val provider = r.provider.lowercase()
+            val country = r.country.lowercase()
+            val hay = "$name $place $provider $country"
+            if (!tokens.all { hay.contains(it) }) return@mapNotNull null
+            val score = when {
+                place == q || name == q -> 0
+                place.startsWith(q) -> 1
+                name.startsWith(q) -> 2
+                place.contains(q) -> 3
+                name.contains(q) -> 4
+                provider.startsWith(q) -> 5
+                provider.contains(q) -> 6
+                country == q -> 7
+                country.contains(q) -> 8
+                else -> 9
             }
-            selectedCountry != null -> regions.filter { it.country.ifBlank { "Other" } == selectedCountry }
-            else -> emptyList()
-        }
+            val live = r.live || (proxyRegionKey(r.id) != null && proxyEnabled)
+            r to (score * 2 + if (live) 0 else 1)
+        }.sortedWith(
+            compareBy({ it.second }, { it.first.country.lowercase() }, { it.first.name.lowercase() }),
+        ).map { it.first }
+    }
+    val cityRows = remember(regions, selectedCountry, proxyEnabled) {
+        if (selectedCountry == null) emptyList()
+        else regions.filter { it.country.ifBlank { "Other" } == selectedCountry }
+            .groupBy { it.shortName.ifBlank { it.name }.lowercase() }
+            .map { (_, list) ->
+                val sorted = list.sortedWith(
+                    compareBy({ !(it.live || (proxyRegionKey(it.id) != null && proxyEnabled)) }, { it.name.lowercase() }),
+                )
+                CityGroup(sorted.first().shortName.ifBlank { sorted.first().name }, sorted)
+            }
+            .sortedBy { it.label.lowercase() }
+    }
+    val placeRegions = remember(cityRows, selectedPlace) {
+        selectedPlace?.let { place -> cityRows.firstOrNull { it.label == place }?.regions }.orEmpty()
     }
 
-    BackHandler(enabled = query.isNotEmpty() || selectedCountry != null) {
-        if (query.isNotEmpty()) query = "" else selectedCountry = null
+    BackHandler(enabled = query.isNotEmpty() || selectedPlace != null || selectedCountry != null) {
+        when {
+            query.isNotEmpty() -> query = ""
+            selectedPlace != null -> selectedPlace = null
+            else -> {
+                selectedCountry = null
+                selectedPlace = null
+            }
+        }
     }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1218)) {
@@ -1098,13 +1163,22 @@ private fun RegionPickerOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = {
-                    if (query.isNotEmpty()) query = "" else if (selectedCountry != null) selectedCountry = null else onClose()
+                    when {
+                        query.isNotEmpty() -> query = ""
+                        selectedPlace != null -> selectedPlace = null
+                        selectedCountry != null -> {
+                            selectedCountry = null
+                            selectedPlace = null
+                        }
+                        else -> onClose()
+                    }
                 }) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
                 Text(
                     when {
                         searching -> "Search regions"
+                        selectedPlace != null -> selectedPlace ?: "Choose region"
                         selectedCountry != null -> selectedCountry ?: "Choose region"
                         else -> "Choose region"
                     },
@@ -1199,7 +1273,7 @@ private fun RegionPickerOverlay(
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     searching -> {
-                        if (regionRows.isEmpty()) {
+                        if (rankedRegions.isEmpty()) {
                             item {
                                 Text(
                                     "No regions match \"$query\"",
@@ -1208,7 +1282,7 @@ private fun RegionPickerOverlay(
                                 )
                             }
                         }
-                        items(regionRows, key = { it.id }) { r ->
+                        items(rankedRegions, key = { it.id }) { r ->
                             RegionPickerRow(r, currentId, proxyEnabled) { onPick(r) }
                         }
                     }
@@ -1218,7 +1292,8 @@ private fun RegionPickerOverlay(
                             val count = row.second
                             val liveCount = row.third
                             Row(
-                                Modifier.fillMaxWidth().clickable { selectedCountry = country }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                Modifier.fillMaxWidth().clickable { selectedCountry = country; selectedPlace = null }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -1235,13 +1310,50 @@ private fun RegionPickerOverlay(
                             Rule()
                         }
                     }
-                    else -> {
-                        if (regionRows.isEmpty()) {
+                    selectedPlace == null -> {
+                        if (cityRows.isEmpty()) {
                             item {
                                 Text("No regions in this country", color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
                             }
                         }
-                        items(regionRows, key = { it.id }) { r ->
+                        items(cityRows, key = { it.label.lowercase() }) { group ->
+                            if (group.regions.size == 1) {
+                                val r = group.regions.first()
+                                RegionPickerRow(r, currentId, proxyEnabled) { onPick(r) }
+                            } else {
+                                val liveCount = group.regions.count {
+                                    it.live || (proxyRegionKey(it.id) != null && proxyEnabled)
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { selectedPlace = group.label }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "${group.label}, $selectedCountry",
+                                            color = Color.White,
+                                            fontWeight = if (group.regions.any { it.id == currentId }) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                        Text(
+                                            "${group.regions.size} operators" + (if (liveCount > 0) " · $liveCount live" else ""),
+                                            color = if (liveCount > 0) Color(0xFF35C46B) else Muted,
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                    Text("›", color = Muted, fontSize = 22.sp)
+                                }
+                                Rule()
+                            }
+                        }
+                    }
+                    else -> {
+                        if (placeRegions.isEmpty()) {
+                            item {
+                                Text("No operators in this city", color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
+                            }
+                        }
+                        items(placeRegions, key = { it.id }) { r ->
                             RegionPickerRow(r, currentId, proxyEnabled) { onPick(r) }
                         }
                     }
@@ -1356,6 +1468,7 @@ private fun BottomPanel(
 private fun HomePanel(
     rows: List<DepartureOption>,
     inactiveRoutes: List<InactiveRoute>,
+    alerts: List<ServiceAlert>,
     stopsById: Map<String, Stop>,
     favorites: Set<String>,
     loading: Boolean,
@@ -1404,6 +1517,50 @@ private fun HomePanel(
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                     )
+                }
+            }
+            if (!loading && error == null && alerts.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF3A2A12))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    alerts.take(2).forEach { alert ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = Color(0xFFFFC107),
+                                modifier = Modifier.size(18.dp).padding(top = 1.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    alert.header.ifBlank { alert.effect.ifBlank { "Service alert" } },
+                                    color = Color(0xFFFFE0B2),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                )
+                                if (alert.description.isNotBlank()) {
+                                    Text(
+                                        alert.description,
+                                        color = Color(0xFFD7C7B0),
+                                        fontSize = 11.sp,
+                                        maxLines = 2,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (alerts.size > 2) {
+                        Text(
+                            "+${alerts.size - 2} more alert${if (alerts.size - 2 == 1) "" else "s"}",
+                            color = Color(0xFFFFC107),
+                            fontSize = 11.sp,
+                        )
+                    }
                 }
             }
             when {
@@ -1828,87 +1985,222 @@ private fun JourneyPanel(
     collapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
 ) {
+    var selectedJourney by remember { mutableStateOf<UiJourney?>(null) }
+    LaunchedEffect(destination.id) { selectedJourney = null }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    if (destination.code.isNotBlank()) Text("Stop ${destination.code}", color = Muted, fontSize = 12.sp)
-                }
-            }
-            Rule()
-            when {
-                loading && journeys.isEmpty() -> Row(
-                    Modifier.padding(16.dp),
+            val detail = selectedJourney
+            if (detail != null) {
+                Row(
+                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator(color = Color(0xFF35C46B), strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Finding routes...", color = Muted)
+                    IconButton(onClick = { selectedJourney = null }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back to trips", tint = Color.White)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Trip steps", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("To ${destination.name}", color = Muted, fontSize = 12.sp)
+                    }
                 }
-                journeys.isEmpty() -> Text("No routes found to this stop right now", color = Muted, modifier = Modifier.padding(16.dp))
-                else -> journeys.forEach { j ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable { onOpen(j) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                Rule()
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${detail.startHm} → ${detail.arriveHm}",
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (detail.live) {
+                        Icon(
+                            Icons.Filled.Sensors,
+                            contentDescription = "Live",
+                            tint = Color(0xFF35C46B),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        "${detail.durationMin} min",
+                        color = Color(0xFF35C46B),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                }
+                Rule()
+                detail.legs.forEachIndexed { idx, leg ->
+                    if (leg.mode == "WALK") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                Modifier.size(30.dp).background(Color(0xFF455A64), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.DirectionsWalk,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Walk ${leg.durationMin} min", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("${leg.fromName} → ${leg.toName}", color = Muted, fontSize = 12.sp)
+                                if (leg.startHm.isNotBlank() || leg.endHm.isNotBlank()) {
+                                    Text("${leg.startHm} → ${leg.endHm}", color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    } else {
+                        val legBg = brightColor(leg.colorHex)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                Modifier.width(42.dp).height(30.dp).clip(RoundedCornerShape(8.dp)).background(legBg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    leg.routeShortName,
+                                    color = readableText(legBg),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Board ${leg.routeShortName} toward ${leg.headsign}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                )
+                                Text(leg.fromName, color = Color(0xFFD7DEE5), fontSize = 12.sp)
+                                Text(
+                                    "${leg.startHm} → ${leg.endHm} · ${leg.durationMin} min",
+                                    color = Muted,
+                                    fontSize = 12.sp,
+                                )
+                                Text("Get off at ${leg.toName}", color = Color(0xFFD7DEE5), fontSize = 12.sp)
+                                if (leg.realTime) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Filled.Sensors,
+                                            contentDescription = null,
+                                            tint = Color(0xFF35C46B),
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Spacer(Modifier.width(3.dp))
+                                        Text("Live trip", color = Color(0xFF35C46B), fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (idx < detail.legs.lastIndex) Rule()
+                }
+                if (detail.legs.any { it.mode != "WALK" }) {
+                    Surface(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+                            .clickable { onOpen(detail) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF16212B),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            j.legs.filter { it.mode != "WALK" }.forEachIndexed { idx, leg ->
-                                if (idx > 0) Text("  →  ", color = Color.White, fontWeight = FontWeight.Bold)
-                                val legBg = brightColor(leg.colorHex)
-                                Surface(shape = RoundedCornerShape(6.dp), color = legBg) {
-                                    Text(
-                                        leg.routeShortName,
-                                        color = readableText(legBg),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Text("Open route", color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        if (destination.code.isNotBlank()) Text("Stop ${destination.code}", color = Muted, fontSize = 12.sp)
+                    }
+                }
+                Rule()
+                when {
+                    loading && journeys.isEmpty() -> Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(color = Color(0xFF35C46B), strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Finding routes...", color = Muted)
+                    }
+                    journeys.isEmpty() -> Text("No routes found to this stop right now", color = Muted, modifier = Modifier.padding(16.dp))
+                    else -> journeys.forEach { j ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable { selectedJourney = j }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                j.legs.filter { it.mode != "WALK" }.forEachIndexed { idx, leg ->
+                                    if (idx > 0) Text("  →  ", color = Color.White, fontWeight = FontWeight.Bold)
+                                    val legBg = brightColor(leg.colorHex)
+                                    Surface(shape = RoundedCornerShape(6.dp), color = legBg) {
+                                        Text(
+                                            leg.routeShortName,
+                                            color = readableText(legBg),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                                if (j.legs.none { it.mode != "WALK" }) {
+                                    Text("Walk", color = Color(0xFFB0BEC5), fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (j.live) {
+                                    Icon(
+                                        Icons.Filled.Sensors,
+                                        contentDescription = "Live",
+                                        tint = Color(0xFF35C46B),
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
-                            if (j.legs.none { it.mode != "WALK" }) {
-                                Text("Walk", color = Color(0xFFB0BEC5), fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.weight(1f))
-                            if (j.live) {
-                                Icon(
-                                    Icons.Filled.Sensors,
-                                    contentDescription = "Live",
-                                    tint = Color(0xFF35C46B),
-                                    modifier = Modifier.size(16.dp),
+                            Spacer(Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${j.startHm} → ${j.arriveHm}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "${j.durationMin} min",
+                                    color = Color(0xFF35C46B),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
                                 )
                             }
+                            j.legs.forEach { leg ->
+                                val label = if (leg.mode == "WALK")
+                                    "Walk ${leg.durationMin} min · ${leg.fromName} → ${leg.toName}"
+                                else
+                                    "${leg.routeShortName} → ${leg.headsign} · ${leg.fromName} → ${leg.toName}"
+                                Text(label, color = Muted, fontSize = 12.sp)
+                            }
+                            Text("Tap for step-by-step trip details", color = Color(0xFF7A8A99), fontSize = 10.sp)
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "${j.startHm} → ${j.arriveHm}",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                "${j.durationMin} min",
-                                color = Color(0xFF35C46B),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                            )
-                        }
-                        j.legs.forEach { leg ->
-                            val label = if (leg.mode == "WALK")
-                                "Walk ${leg.durationMin} min · ${leg.fromName} → ${leg.toName}"
-                            else
-                                "${leg.routeShortName} → ${leg.headsign} · ${leg.fromName} → ${leg.toName}"
-                            Text(label, color = Muted, fontSize = 12.sp)
-                        }
+                        Rule()
                     }
-                    Rule()
                 }
             }
         }
@@ -1972,16 +2264,40 @@ private fun SearchOverlay(
                     val byId = stops.associateBy { it.id }
                     nearbyIds.mapNotNull { byId[it] }
                 } else {
-                    stops.filter {
-                        it.name.lowercase().contains(q) || it.code.lowercase().contains(q)
-                    }.sortedBy { it.name }.take(60)
+                    stops.mapNotNull { st ->
+                        val name = st.name.lowercase()
+                        val code = st.code.lowercase()
+                        if (!name.contains(q) && !code.contains(q)) null
+                        else {
+                            val score = when {
+                                code == q -> 0
+                                name.startsWith(q) -> 1
+                                name.contains(q) -> 2
+                                code.startsWith(q) -> 3
+                                else -> 4
+                            }
+                            st to score
+                        }
+                    }.sortedWith(compareBy({ it.second }, { it.first.name.lowercase() })).take(60).map { it.first }
                 }
             }
             val routeHits = remember(routes, q) {
                 if (q.isEmpty()) emptyList()
-                else routes.filter {
-                    it.shortName.lowercase().contains(q) || it.longName.lowercase().contains(q)
-                }.take(12)
+                else routes.mapNotNull { r ->
+                    val sn = r.shortName.lowercase()
+                    val ln = r.longName.lowercase()
+                    if (!sn.contains(q) && !ln.contains(q)) null
+                    else {
+                        val score = when {
+                            sn == q -> 0
+                            sn.startsWith(q) -> 1
+                            sn.contains(q) -> 2
+                            ln.startsWith(q) -> 3
+                            else -> 4
+                        }
+                        r to score
+                    }
+                }.sortedWith(compareBy({ it.second }, { it.first.shortName.lowercase() })).take(12).map { it.first }
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 if (routeHits.isNotEmpty()) {

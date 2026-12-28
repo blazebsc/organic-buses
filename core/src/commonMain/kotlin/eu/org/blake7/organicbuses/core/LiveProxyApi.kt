@@ -17,6 +17,13 @@ class LiveProxyApi(private val baseUrl: String, private val client: HttpClient =
         return json.decodeFromString<List<Vehicle>>(text)
     }
 
+    suspend fun alerts(url: String): List<ServiceAlert> {
+        val text = client.get(baseUrl.trimEnd('/') + "/alerts") {
+            parameter("url", url)
+        }.bodyAsText()
+        return json.decodeFromString<List<ServiceAlert>>(text)
+    }
+
     /** Generic standard GTFS-RT feed via the Worker's /gtfsrt endpoint. */
     suspend fun gtfsrt(vehiclesUrl: String, tripsUrl: String?, timezone: String?): List<Vehicle> {
         val text = client.get(baseUrl.trimEnd('/') + "/gtfsrt") {
