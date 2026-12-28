@@ -40,16 +40,16 @@ object NzRegions {
     const val HORIZONS_ID = "newzealand-horizons"
 
     val builtin: List<TransitRegion> = listOf(
-        TransitRegion(HORIZONS_ID, "Horizons (Palmerston North · Whanganui)", "Horizons", "https://horizons.dynamis.live/api", true, -40.356, 175.611),
-        TransitRegion("newzealand-auckland-transport", "Auckland Transport", "Auckland", "https://gtfs.at.govt.nz/gtfs.zip", false, -36.8485, 174.7633),
-        TransitRegion("newzealand-wellington-metlink", "Metlink (Wellington)", "Wellington", "https://static.opendata.metlink.org.nz/v1/gtfs/full.zip", false, -41.2865, 174.7762),
-        TransitRegion("newzealand-canterbury", "Metro Christchurch (Canterbury)", "Canterbury", "https://organicbuses.blake7.eu.org/static/canterbury.zip", false, -43.5321, 172.6362),
-        TransitRegion("newzealand-baybus", "Baybus (Bay of Plenty)", "Bay of Plenty", "https://data.trilliumtransit.com/gtfs/boprc-nz/boprc-nz.zip", false, -37.6878, 176.1651),
-        TransitRegion("newzealand-busit", "BusIt (Waikato)", "Waikato", "https://wrcscheduledata.blob.core.windows.net/wrcgtfs/busit-nz-public.zip", false, -37.7870, 175.2793),
-        TransitRegion("newzealand-otago", "Orbus (Otago)", "Otago", "https://www.orc.govt.nz/transit/google_transit.zip", false, -45.8788, 170.5028),
-        TransitRegion("newzealand-gobay", "goBay (Hawke's Bay)", "Hawke's Bay", "https://data.trilliumtransit.com/gtfs/hbrc-nz/hbrc-nz.zip", false, -39.4928, 176.9120),
+        TransitRegion(HORIZONS_ID, "Manawatū-Whanganui", "Manawatū-Whanganui", "https://horizons.dynamis.live/api", true, -40.356, 175.611),
+        TransitRegion("newzealand-auckland-transport", "Auckland", "Auckland", "https://gtfs.at.govt.nz/gtfs.zip", false, -36.8485, 174.7633),
+        TransitRegion("newzealand-wellington-metlink", "Wellington", "Wellington", "https://static.opendata.metlink.org.nz/v1/gtfs/full.zip", false, -41.2865, 174.7762),
+        TransitRegion("newzealand-canterbury", "Canterbury", "Canterbury", "https://organicbuses.blake7.eu.org/static/canterbury.zip", false, -43.5321, 172.6362),
+        TransitRegion("newzealand-baybus", "Bay of Plenty", "Bay of Plenty", "https://data.trilliumtransit.com/gtfs/boprc-nz/boprc-nz.zip", false, -37.6878, 176.1651),
+        TransitRegion("newzealand-busit", "Waikato", "Waikato", "https://wrcscheduledata.blob.core.windows.net/wrcgtfs/busit-nz-public.zip", false, -37.7870, 175.2793),
+        TransitRegion("newzealand-otago", "Otago", "Otago", "https://www.orc.govt.nz/transit/google_transit.zip", false, -45.8788, 170.5028),
+        TransitRegion("newzealand-gobay", "Hawke's Bay", "Hawke's Bay", "https://data.trilliumtransit.com/gtfs/hbrc-nz/hbrc-nz.zip", false, -39.4928, 176.9120),
         TransitRegion("newzealand-taranaki", "Taranaki", "Taranaki", "https://data.trilliumtransit.com/gtfs/trc-nz/trc-nz.zip", false, -39.0556, 174.0752),
-        TransitRegion("newzealand-nelson", "eBus (Nelson)", "Nelson", "https://data.trilliumtransit.com/gtfs/nsn-nz/nsn-nz.zip", false, -41.2706, 173.2840),
+        TransitRegion("newzealand-nelson", "Nelson", "Nelson", "https://data.trilliumtransit.com/gtfs/nsn-nz/nsn-nz.zip", false, -41.2706, 173.2840),
     )
 
     suspend fun load(client: HttpClient = HttpClient()): List<TransitRegion> {

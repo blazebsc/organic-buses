@@ -871,9 +871,21 @@ private fun RegionPickerOverlay(
                                 color = Color.White,
                                 fontWeight = if (r.id == currentId) FontWeight.Bold else FontWeight.Normal,
                             )
+                            val proxyCapable = proxyRegionKey(r.id) != null
+                            val liveNow = r.live || (proxyCapable && proxyEnabled)
+                            val status = when {
+                                r.live -> "Live buses · timetables"
+                                proxyCapable && proxyEnabled -> "Live buses via proxy · timetables"
+                                proxyCapable -> "Live proxy available · timetables"
+                                else -> "Timetables only"
+                            }
                             Text(
-                                if (r.live) "Live buses · timetables" else "Timetables only",
-                                color = if (r.live) Color(0xFF35C46B) else Color(0xFF7A8A99),
+                                status,
+                                color = when {
+                                    liveNow -> Color(0xFF35C46B)
+                                    proxyCapable -> Color(0xFFE0A85C)
+                                    else -> Color(0xFF7A8A99)
+                                },
                                 fontSize = 12.sp,
                             )
                         }
