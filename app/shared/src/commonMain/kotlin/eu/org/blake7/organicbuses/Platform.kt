@@ -24,9 +24,6 @@ expect fun platformInstallAvailable(): Boolean
 /** Show the browser PWA install prompt. Returns false when unavailable. */
 expect fun platformPromptInstall(): Boolean
 
-/** True only on builds that ship the optional Organic Maps map engine screen. */
-expect fun platformHasOrganicMaps(): Boolean
-
 /** Web deep links: ?region=...&route=...&stop=...&dest=...&trip=... */
 data class InitialDeepLink(
     val regionId: String? = null,

@@ -297,7 +297,6 @@ fun App(
     initialRegionKeys: Map<String, String> = emptyMap(),
     onRegionKeyChanged: (String, String) -> Unit = { _, _ -> },
     cacheDir: String? = null,
-    onOpenOm: (String) -> Unit = {},
 ) {
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -1204,13 +1203,6 @@ fun App(
                                 }.padding(horizontal = 11.dp, vertical = 10.dp),
                             ) {
                                 Text("Install", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
-                    }
-                    if (platformHasOrganicMaps()) {
-                        Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
-                            Box(Modifier.clickable { onOpenOm(selectedRouteId ?: "107") }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                Text("OM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
@@ -2564,9 +2556,11 @@ private fun RouteDetailPanel(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (selected) AppGreen else Color(0xFF1B222B),
-                                modifier = Modifier.clickable {
-                                    reportSent = level
-                                    onReportCrowding(level)
+                                modifier = Modifier.clickable(enabled = reportSent == null) {
+                                    if (reportSent == null) {
+                                        reportSent = level
+                                        onReportCrowding(level)
+                                    }
                                 },
                             ) {
                                 Text(

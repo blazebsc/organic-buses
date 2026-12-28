@@ -167,6 +167,27 @@ assert.strictEqual(crowdData.routes["route-42"].level, 3);
 assert.strictEqual(crowdData.routes["route-42"].label, "Packed");
 assert.strictEqual(crowdData.routes["route-42"].reports, 1);
 
+// Repeated votes from the same client update their vote instead of inflating the count.
+const repeatResp = await worker.fetch(new Request("https://x/crowding/report", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ routeId: "route-42", level: 1 }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(repeatResp.status, 200);
+const repeatData = await (await worker.fetch(new Request("https://x/crowding?routes=route-42"), { CROWD_KV: fakeKv }, {})).json();
+assert.strictEqual(repeatData.routes["route-42"].reports, 1);
+assert.strictEqual(repeatData.routes["route-42"].level, 1);
+assert.strictEqual(repeatData.routes["route-42"].label, "Seats available");
+const otherResp = await worker.fetch(new Request("https://x/crowding/report", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.9" },
+  body: JSON.stringify({ routeId: "route-42", level: 3 }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(otherResp.status, 200);
+const otherData = await (await worker.fetch(new Request("https://x/crowding?routes=route-42"), { CROWD_KV: fakeKv }, {})).json();
+assert.strictEqual(otherData.routes["route-42"].reports, 2);
+assert.strictEqual(otherData.routes["route-42"].level, 2);
+
 const health = await worker.fetch(new Request("https://x/"), {}, {});
 assert.strictEqual(health.status, 200);
 const h = await health.json();

@@ -841,6 +841,27 @@ function json(body, status = 200) {
 
 const CROWD_WINDOW_SEC = 45 * 60;
 
+async function crowdVoterId(request, routeId) {
+  const ip = request.headers.get("CF-Connecting-IP")
+    || request.headers.get("X-Forwarded-For")
+    || "unknown";
+  const data = new TextEncoder().encode(ip + ":" + routeId);
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return [...new Uint8Array(digest)]
+      .slice(0, 12)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch (e) {
+    let h = 2166136261;
+    for (const b of data) {
+      h ^= b;
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+}
+
 function summarizeCrowding(raw, nowSec) {
   let list = [];
   if (Array.isArray(raw)) list = raw;
@@ -936,14 +957,17 @@ export default {
         return json({ error: "routeId and level 1..3 required" }, 400);
       }
       const nowSec = Math.floor(Date.now() / 1000);
+      const voter = await crowdVoterId(request, routeId);
       const key = "route:" + routeId;
       let list = [];
       try {
         const raw = await env.CROWD_KV.get(key);
         if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) list = parsed; }
       } catch (e) {}
-      list = list.filter((e) => e && nowSec - Number(e.at || 0) <= CROWD_WINDOW_SEC);
-      list.push({ level, at: nowSec });
+      list = list.filter((e) => e &&
+        nowSec - Number(e.at || 0) <= CROWD_WINDOW_SEC &&
+        !(e.voter && e.voter === voter));
+      list.push({ level, at: nowSec, voter });
       list = list.slice(-20);
       try {
         await env.CROWD_KV.put(key, JSON.stringify(list), { expirationTtl: 7200 });
