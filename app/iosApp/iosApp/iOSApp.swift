@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import Shared
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(
@@ -23,10 +24,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 @main
 struct iOSApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var composeID = UUID()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .id(composeID)
+                .onOpenURL { url in
+                    Platform_iosKt.doInitIosDeepLink(url: url.absoluteString)
+                    composeID = UUID()
+                }
         }
     }
 }

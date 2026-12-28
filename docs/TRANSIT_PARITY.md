@@ -24,7 +24,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Accounts and cross-device sync | Optional account sync | No accounts, no tracking; favourites/preferences stored on-device | Intentional privacy trade-off; no cross-device sync |
 | Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Not implemented | Gap |
 | Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
-| Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=` links | Web done; native app-link handling not implemented |
+| Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android handles `https://buses.blake7.eu.org` + `organicbuses://`; iOS handles `organicbuses://` | Partial: web/share links and custom scheme done; iOS universal links / AASA not configured |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
 | Languages and accessibility | Multiple languages; platform accessibility | English UI; Compose semantics labels exist but no full accessibility audit/localisation | Gap |
 

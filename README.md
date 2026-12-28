@@ -105,8 +105,13 @@ the effective `devicePixelRatio` when WebGL reports a 2048px texture cap, so Map
 can composite the map; if WebGL is blocked entirely, the loading screen explains how to allow it.
 
 Deep links keep the address bar shareable and restore views on load:
-`?region=<regionId>&route=<routeId|shortName>&stop=<stopId>&dest=<stopId|stopName>`
-(e.g. `?region=mdb-674&dest=750489` opens Cairns trip planning to Cairns Central Terminus). Deploy the
+`?region=<regionId>&route=<routeId|shortName>&stop=<stopId>&dest=<stopId|stopName>&trip=<token>`
+(e.g. `?region=mdb-674&dest=750489` opens Cairns trip planning to Cairns Central Terminus). `trip`
+carries an encoded selected journey so a shared trip reopens directly on its Trip steps detail.
+Android also accepts `https://buses.blake7.eu.org/?...` (App Links verified against
+`app/webApp/src/jsMain/resources/.well-known/assetlinks.json`; replace the debug signing fingerprint
+with the release certificate before shipping a release APK) and `organicbuses://open?...` intent
+links; iOS accepts the `organicbuses://` URL scheme. Deploy the
 hosted PWA with `cd web-proxy && npx wrangler deploy` (see [web-proxy/README.md](web-proxy/README.md)).
 Public URL: https://buses.blake7.eu.org
 

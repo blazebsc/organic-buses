@@ -113,7 +113,13 @@ actual fun platformPromptInstall(): Boolean = false
 
 actual fun platformHasOrganicMaps(): Boolean = false
 
-actual fun platformReadDeepLink(): InitialDeepLink? = null
+actual fun platformReadDeepLink(): InitialDeepLink? = iosDeepLink
+
+private var iosDeepLink: InitialDeepLink? = null
+
+fun initIosDeepLink(url: String?) {
+    iosDeepLink = parseDeepLinkUrl(url)
+}
 
 actual fun platformUpdateUrlState(
     regionId: String?,

@@ -61,15 +61,7 @@ actual fun platformPromptInstall(): Boolean {
 actual fun platformHasOrganicMaps(): Boolean = false
 
 actual fun platformReadDeepLink(): InitialDeepLink? = runCatching {
-    val params: dynamic = js("new URLSearchParams(window.location.search)")
-    fun param(name: String): String? = (params.get(name) as? String)?.takeIf { it.isNotBlank() }
-    val region = param("region")
-    val route = param("route")
-    val stop = param("stop")
-    val dest = param("dest")
-    val trip = param("trip")
-    if (region == null && route == null && stop == null && dest == null && trip == null) null
-    else InitialDeepLink(regionId = region, routeId = route, stopId = stop, destinationId = dest, tripToken = trip)
+    parseDeepLinkUrl(js("window.location.href") as? String)
 }.getOrNull()
 
 actual fun platformUpdateUrlState(

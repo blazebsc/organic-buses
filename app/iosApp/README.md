@@ -55,6 +55,9 @@ but add them under Other Linker Flags if the linker asks).
   reminders and favourite-route/stop disruption alerts, with per-alert dedupe keys persisted in
   `NSUserDefaults`; `AppDelegate` in `iOSApp.swift` presents banners while the app is foreground.
 - Trip sharing opens the native `UIActivityViewController` share sheet from `Platform.ios.kt`.
+- The app registers the `organicbuses://` URL scheme (`CFBundleURLTypes` in `project.yml`);
+  `iOSApp.swift` forwards opened URLs to `initIosDeepLink` and recreates the Compose host so
+  `?region=&dest=&trip=` links restore the shared trip or destination.
 - Verified on the simulator: live map/home with arrivals, simulated location ("Near you" and the
   map blue dot), favourite toggle persisted in `NSUserDefaults` (`favorites = 107`), and the pinned
   route surviving a terminate/relaunch.

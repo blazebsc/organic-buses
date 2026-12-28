@@ -1,6 +1,7 @@
 package eu.org.blake7.organicbuses
 
 import android.Manifest
+import android.content.Intent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         TripAlertNotifier.init(applicationContext)
         initAndroidShare(applicationContext)
+        initAndroidDeepLink(intent?.dataString)
 
         setContent {
             val context = LocalContext.current
@@ -82,6 +84,14 @@ class MainActivity : ComponentActivity() {
                     )
                 },
             )
+        }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.dataString != null) {
+            initAndroidDeepLink(intent.dataString)
+            recreate()
         }
     }
 }

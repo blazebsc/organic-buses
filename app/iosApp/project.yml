@@ -20,6 +20,10 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
         NSLocationWhenInUseUsageDescription: Organic Buses uses your location to show nearby stops and live buses.
+        CFBundleURLTypes:
+          - CFBundleURLName: eu.org.blake7.organicbuses
+            CFBundleURLSchemes:
+              - organicbuses
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:

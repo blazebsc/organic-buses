@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "eu.org.blake7.organicbuses",
+      "sha256_cert_fingerprints": [
+        "BD:1E:A4:7A:0E:89:4E:FE:97:52:C3:A9:BC:04:6B:5F:86:A8:D2:1F:0C:09:0D:2D:0F:F9:AD:F6:1C:1E:99:06"
+      ]
+    }
+  }
+]
