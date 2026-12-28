@@ -1,21 +1,45 @@
 # Organic Buses iOS app
 
 The shared Compose UI lives in `app/shared`. The iOS targets (`iosArm64`, `iosSimulatorArm64`) build a
-static `Shared.framework`; MapLibre Compose supplies the Metal map runtime.
+dynamic `Shared.framework` (`isStatic = false`); MapLibre Compose supplies the Metal map runtime.
+The dynamic framework is linked and embedded into `OrganicBuses.app/Frameworks` by the pre-build
+`embedAndSignAppleFrameworkForXcode` task (a static framework produced an invalid-`__objc_selrefs`
+crash under x86sim).
 
-Building requires macOS with Xcode 16 or newer (Kotlin/Native iOS targets cannot build on Linux).
+The generated `OrganicBuses.xcodeproj` and `iosApp/Info.plist` are checked in; regenerate them after
+editing `project.yml`:
+
+```sh
+cd app/iosApp
+xcodegen generate
+```
+
+`Info.plist` includes `CADisableMinimumFrameDurationOnPhone` (required by Compose Multiplatform on
+ProMotion iPhones) and `NSLocationWhenInUseUsageDescription`.
 
 ## Build
 
+On macOS with Xcode 16+:
+
 ```sh
-brew install xcodegen   # once
 cd app/iosApp
 xcodegen generate
 open OrganicBuses.xcodeproj
 ```
 
-Run the `OrganicBuses` scheme on an iOS 15.5+ simulator or device. The pre-build script runs
-`./gradlew :app:shared:embedAndSignAppleFrameworkForXcode`, which builds and embeds `Shared.framework`.
+On Linux with x86sim/xtool (verified against the iPhone 17 iOS 27.2 simulator):
+
+```sh
+cd app/iosApp
+x86sim tool xcodebuild -project OrganicBuses.xcodeproj -scheme OrganicBuses \
+  -destination "generic/platform=iOS Simulator" -configuration Debug \
+  -derivedDataPath /tmp/opencode/DerivedData-OrganicBuses ENABLE_DEBUG_DYLIB=NO build
+x86sim --phone "iPhone 17" install /tmp/opencode/DerivedData-OrganicBuses/Build/Products/Debug-iphonesimulator/OrganicBuses.app
+x86sim --phone "iPhone 17" launch --terminate-running-process eu.org.blake7.organicbuses
+```
+
+Pass `OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES` when the framework is already built and only Swift/plist
+inputs changed.
 
 The Xcode target links `-lc++` and `-lz`; MapLibre Compose also needs Metal, CoreFoundation,
 CoreGraphics, CoreText, Foundation, ImageIO and QuartzCore (all auto-linked via Swift/UIKit imports,
@@ -27,6 +51,8 @@ but add them under Other Linker Flags if the linker asks).
   `IosHostState.updateLocation(latitude:longitude:)`, which feeds the shared Compose `App`.
 - `IosHostState` in `app/shared/src/iosMain/.../MainViewController.kt` persists region, favourites
   (routes and stops), proxy settings and keyed API keys in `NSUserDefaults`.
+- Verified on the simulator: live map/home with arrivals, simulated location ("Near you" and the
+  map blue dot), favourite toggle persisted in `NSUserDefaults` (`favorites = 107`), and the pinned
+  route surviving a terminate/relaunch.
 - GTFS zip caching on iOS is still in-memory (`core/src/iosMain/.../FeedCache.ios.kt`); add
   `NSFileManager` caching if cold-start feed reloads need to be avoided.
-- This wiring has not been compiled yet: iOS Kotlin/Native targets require macOS with Xcode.

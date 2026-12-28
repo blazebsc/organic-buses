@@ -17,6 +17,7 @@ targets:
       path: iosApp/Info.plist
       properties:
         CFBundleDisplayName: Organic Buses
+        CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
         NSLocationWhenInUseUsageDescription: Organic Buses uses your location to show nearby stops and live buses.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
