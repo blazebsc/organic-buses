@@ -130,8 +130,10 @@ scripts/build-ipa.sh
 
 The script uses Release/iphoneos with code signing disabled, embeds the app extensions and zips
 `Payload/OrganicBuses.app`. On Linux it uses `x86sim tool xcodebuild` when `xcodebuild` is absent.
-Sideloading tools may need to re-sign the embedded widget extension and grant the App Group
-entitlement (`group.eu.org.blake7.organicbuses`) for the home widget snapshot.
+Verified output: a ~19 MB arm64 IPA containing `Frameworks/Shared.framework`,
+`PlugIns/OrganicBusesWidgetExtension.appex`, Live Activities support and the `organicbuses://`
+URL scheme. Sideloading tools may need to re-sign the embedded widget extension and grant the App
+Group entitlement (`group.eu.org.blake7.organicbuses`) for the home widget snapshot.
 
 ## Optional live proxy
 
