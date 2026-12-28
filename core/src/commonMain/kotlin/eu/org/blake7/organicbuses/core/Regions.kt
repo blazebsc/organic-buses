@@ -34,6 +34,8 @@ private data class MatchRegion(
  * built-in list when offline. Built-in sources are the current public feed URLs; the matcher's report
  * can lag behind (some entries still point at old snapshots).
  */
+const val DEFAULT_LIVE_PROXY_URL = "https://organicbuses.blake7.eu.org"
+
 object NzRegions {
     const val HORIZONS_ID = "newzealand-horizons"
 

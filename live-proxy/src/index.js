@@ -93,12 +93,70 @@ function float(b) {
 }
 
 /** Minimal GTFS-RT FeedMessage decoder, vehicle positions only. */
+function hmsToSeconds(s) {
+  const m = /^(\d+):(\d+):(\d+)/.exec(s || "");
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : -1;
+}
+
+function aucklandSecondsNow() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Pacific/Auckland", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).formatToParts(new Date());
+  const get = (t) => Number((parts.find((p) => p.type === t) || {}).value || 0);
+  return (get("hour") % 24) * 3600 + get("minute") * 60 + get("second");
+}
+
+function bestTripUpdate(list, nowSecs) {
+  let best = null;
+  let bestStart = -1;
+  for (const t of list) {
+    const secs = hmsToSeconds(t.startTime);
+    if (secs >= 0 && secs <= nowSecs && secs > bestStart) { best = t; bestStart = secs; }
+  }
+  if (!best) {
+    let earliest = Infinity;
+    for (const t of list) {
+      const secs = hmsToSeconds(t.startTime);
+      if (best === null || (secs >= 0 && secs < earliest)) { best = t; earliest = secs; }
+    }
+  }
+  return best;
+}
+
 export function parseVehiclePositions(buffer) {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const feed = fields(bytes);
+  const entities = all(feed, 2).filter((e) => e.wire === 2);
+
+  const tripUpdatesByVehicle = new Map();
+  for (const ent of entities) {
+    const entFields = fields(ent.v);
+    const tuField = first(entFields, 3);
+    if (!tuField) continue;
+    const tf = fields(tuField.v);
+    const tripField = first(tf, 1);
+    const vehField = first(tf, 3);
+    if (!tripField || !vehField) continue;
+    const tripFields = fields(tripField.v);
+    const t = first(tripFields, 1);
+    const st = first(tripFields, 2);
+    const r = first(tripFields, 5);
+    const vehFields = fields(vehField.v);
+    const vidField = first(vehFields, 1);
+    if (!vidField) continue;
+    const vehicleId = text(vidField.v);
+    const entry = {
+      tripId: t ? text(t.v) : "",
+      routeId: r ? text(r.v) : "",
+      startTime: st ? text(st.v) : "",
+    };
+    if (!tripUpdatesByVehicle.has(vehicleId)) tripUpdatesByVehicle.set(vehicleId, []);
+    tripUpdatesByVehicle.get(vehicleId).push(entry);
+  }
+
+  const nowSecs = aucklandSecondsNow();
   const vehicles = [];
-  for (const ent of all(feed, 2)) {
-    if (ent.wire !== 2) continue;
+  for (const ent of entities) {
     const entFields = fields(ent.v);
     const entityId = first(entFields, 1);
     const vpField = first(entFields, 4);
@@ -131,6 +189,16 @@ export function parseVehiclePositions(buffer) {
       if (vid) vehicleId = text(vid.v);
     }
     if (!vehicleId && entityId) vehicleId = text(entityId.v);
+    if ((!tripId || !routeId) && vehicleId) {
+      const updates = tripUpdatesByVehicle.get(vehicleId);
+      if (updates && updates.length) {
+        const chosen = bestTripUpdate(updates, nowSecs);
+        if (chosen) {
+          if (!tripId) tripId = chosen.tripId;
+          if (!routeId) routeId = chosen.routeId;
+        }
+      }
+    }
     vehicles.push({
       id: vehicleId,
       routeId,

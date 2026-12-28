@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
+import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
 import eu.org.blake7.organicbuses.core.LatLon
 import kotlinx.coroutines.delay
 
@@ -36,7 +37,12 @@ class MainActivity : ComponentActivity() {
             val location = rememberCurrentLocation()
             var regionId by remember { mutableStateOf(prefs.getString("region", null)) }
             var proxyEnabled by remember { mutableStateOf(prefs.getBoolean("proxy_enabled", false)) }
-            var proxyUrl by remember { mutableStateOf(prefs.getString("proxy_url", null) ?: "") }
+            val storedProxy = prefs.getString("proxy_url", null)
+            val initialProxyUrl = if (storedProxy.isNullOrBlank() || storedProxy.contains("workers.dev")) {
+                prefs.edit().putString("proxy_url", DEFAULT_LIVE_PROXY_URL).apply()
+                DEFAULT_LIVE_PROXY_URL
+            } else storedProxy
+            var proxyUrl by remember { mutableStateOf(initialProxyUrl) }
             App(
                 userLocation = location,
                 initialFavorites = favorites,

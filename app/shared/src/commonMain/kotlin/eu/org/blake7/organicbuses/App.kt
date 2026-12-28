@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
 import eu.org.blake7.organicbuses.core.DepartureOption
 import eu.org.blake7.organicbuses.core.Direction
 import eu.org.blake7.organicbuses.core.GtfsLoader
@@ -116,7 +117,6 @@ import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 
 private val DarkStyleUrl = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
-private const val DefaultProxyUrl = "https://organicbuses.blake7.eu.org"
 private val LightStyleUrl = "https://tiles.openfreemap.org/styles/liberty"
 private val FallbackLocation = LatLon(-40.3554, 175.6113)
 private val PanelBg = Color(0xF210141A)
@@ -135,6 +135,11 @@ private fun brightColor(hex: String): Color {
 private fun nowSecondsOfDay(): Int {
     val t = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
     return t.hour * 3600 + t.minute * 60 + t.second
+}
+
+private fun normalizeProxyUrl(url: String): String {
+    val trimmed = url.trim()
+    return if (trimmed.isBlank() || trimmed.contains("workers.dev")) DEFAULT_LIVE_PROXY_URL else trimmed
 }
 
 private fun minsText(mins: Int): String = if (mins <= 0) "now" else "$mins"
@@ -158,7 +163,7 @@ fun App(
     initialRegionId: String? = null,
     onRegionChanged: (String) -> Unit = {},
     initialProxyEnabled: Boolean = false,
-    initialProxyUrl: String = DefaultProxyUrl,
+    initialProxyUrl: String = DEFAULT_LIVE_PROXY_URL,
     onProxyChanged: (Boolean, String) -> Unit = { _, _ -> },
     cacheDir: String? = null,
     onOpenOm: (String) -> Unit = {},
@@ -183,7 +188,7 @@ fun App(
         var trItineraries by remember { mutableStateOf<List<TrItinerary>>(emptyList()) }
         var trLoading by remember { mutableStateOf(false) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
-        var proxyUrl by remember { mutableStateOf(initialProxyUrl.ifBlank { DefaultProxyUrl }) }
+        var proxyUrl by remember { mutableStateOf(normalizeProxyUrl(initialProxyUrl)) }
         var regionCentre by remember { mutableStateOf<LatLon?>(null) }
         var regionBounds by remember { mutableStateOf<DoubleArray?>(null) }
         var regionFitZoom by remember { mutableStateOf(12.0) }
