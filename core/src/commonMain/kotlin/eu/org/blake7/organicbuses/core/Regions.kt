@@ -18,6 +18,11 @@ data class TransitRegion(
     val liveVehicleUrl: String? = null,
     val liveTripUrl: String? = null,
     val liveAlertsUrl: String? = null,
+    val keyLiveVehicleUrl: String? = null,
+    val keyLiveTripUrl: String? = null,
+    val keyParam: String? = null,
+    val keyIn: String? = null,
+    val keyInfo: String? = null,
     val provider: String = "",
     val country: String = "",
 )
@@ -60,6 +65,11 @@ private data class WorldRegion(
     val vp: String? = null,
     val tu: String? = null,
     val sa: String? = null,
+    val keyVp: String? = null,
+    val keyTu: String? = null,
+    val keyParam: String? = null,
+    val keyIn: String? = null,
+    val keyInfo: String? = null,
 )
 
 object NzRegions {
@@ -132,6 +142,11 @@ object NzRegions {
                     liveVehicleUrl = r.vp?.takeIf { it.isNotBlank() },
                     liveTripUrl = r.tu?.takeIf { it.isNotBlank() },
                     liveAlertsUrl = r.sa?.takeIf { it.isNotBlank() },
+                    keyLiveVehicleUrl = r.keyVp?.takeIf { it.isNotBlank() },
+                    keyLiveTripUrl = r.keyTu?.takeIf { it.isNotBlank() },
+                    keyParam = r.keyParam?.takeIf { it.isNotBlank() },
+                    keyIn = r.keyIn?.takeIf { it.isNotBlank() },
+                    keyInfo = r.keyInfo?.takeIf { it.isNotBlank() },
                     provider = r.provider,
                     country = r.country,
                 )

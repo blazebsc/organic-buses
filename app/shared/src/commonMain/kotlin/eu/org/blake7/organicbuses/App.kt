@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -257,6 +258,8 @@ fun App(
     initialProxyEnabled: Boolean = false,
     initialProxyUrl: String = DEFAULT_LIVE_PROXY_URL,
     onProxyChanged: (Boolean, String) -> Unit = { _, _ -> },
+    initialRegionKeys: Map<String, String> = emptyMap(),
+    onRegionKeyChanged: (String, String) -> Unit = { _, _ -> },
     cacheDir: String? = null,
     onOpenOm: (String) -> Unit = {},
 ) {
@@ -285,6 +288,7 @@ fun App(
         var recenterKey by remember { mutableStateOf(0) }
         var sheetCollapsed by remember { mutableStateOf(false) }
         var proxyUrl by remember { mutableStateOf(normalizeProxyUrl(initialProxyUrl)) }
+        var regionKeys by remember { mutableStateOf(initialRegionKeys) }
         var regionCentre by remember { mutableStateOf<LatLon?>(null) }
         var regionBounds by remember { mutableStateOf<DoubleArray?>(null) }
         var horizonsRouteStops by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
@@ -318,6 +322,9 @@ fun App(
         val currentLiveVehicleUrl = currentRegion.liveVehicleUrl
         val currentLiveTripUrl = currentRegion.liveTripUrl
         val currentLiveAlertsUrl = currentRegion.liveAlertsUrl
+        val currentKeyVehicleUrl = currentRegion.keyLiveVehicleUrl
+        val currentKeyTripUrl = currentRegion.keyLiveTripUrl
+        val currentApiKey = regionKeys[regionId].orEmpty()
         val regionTimeZone = remember(regionTimezone) { zoneOf(regionTimezone) }
 
         BackHandler(
@@ -422,18 +429,22 @@ fun App(
             }.onSuccess { horizonsRouteStops = it }
         }
 
-        LaunchedEffect(regionId, routes.size, proxyEnabled, proxyUrl, currentLiveVehicleUrl, currentLiveTripUrl, regionTimezone) {
+        LaunchedEffect(
+            regionId, routes.size, proxyEnabled, proxyUrl, currentLiveVehicleUrl, currentLiveTripUrl,
+            currentKeyVehicleUrl, currentKeyTripUrl, currentApiKey, regionTimezone,
+        ) {
             if (routes.isEmpty()) return@LaunchedEffect
             val publicKey = publicLiveRegionKey(regionId)
             val proxyKey = proxyRegionKey(regionId)
             val useProxy = regionId != NzRegions.HORIZONS_ID && proxyEnabled && proxyKey != null && proxyUrl.isNotBlank()
             val hasWorldLive = !currentLiveVehicleUrl.isNullOrBlank()
-            if (regionId != NzRegions.HORIZONS_ID && publicKey == null && !useProxy && !hasWorldLive) {
+            val hasKeyLive = !currentKeyVehicleUrl.isNullOrBlank() && currentApiKey.isNotBlank()
+            if (regionId != NzRegions.HORIZONS_ID && publicKey == null && !useProxy && !hasWorldLive && !hasKeyLive) {
                 vehicles = emptyList()
                 return@LaunchedEffect
             }
             val proxyApi = if (useProxy) LiveProxyApi(proxyUrl.trim()) else null
-            val publicApi = if (publicKey != null || hasWorldLive) {
+            val publicApi = if (publicKey != null || hasWorldLive || hasKeyLive) {
                 LiveProxyApi(proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
             } else null
             while (true) {
@@ -445,6 +456,10 @@ fun App(
                             }.awaitAll().flatten()
                         }
                         hasWorldLive -> publicApi!!.gtfsrt(currentLiveVehicleUrl!!, currentLiveTripUrl, regionTimezone)
+                        hasKeyLive -> publicApi!!.gtfsrt(
+                            currentKeyVehicleUrl!!, currentKeyTripUrl, regionTimezone,
+                            currentApiKey, currentRegion.keyParam, currentRegion.keyIn,
+                        )
                         publicKey != null -> publicApi!!.vehicles(publicKey)
                         else -> proxyApi!!.vehicles(proxyKey!!)
                     }
@@ -595,6 +610,7 @@ fun App(
         }
 
         val liveAvailable = currentRegion.live ||
+            currentRegion.keyLiveVehicleUrl != null ||
             publicLiveRegionKey(regionId) != null ||
             (proxyRegionKey(regionId) != null && proxyEnabled)
 
@@ -983,6 +999,14 @@ fun App(
                     rows = nearbyRows,
                     inactiveRoutes = inactiveLines,
                     alerts = activeAlerts,
+                    keyedLiveUrl = currentKeyVehicleUrl,
+                    hasApiKey = currentApiKey.isNotBlank(),
+                    keyInfo = currentRegion.keyInfo.orEmpty(),
+                    onSaveApiKey = { key ->
+                        val trimmed = key.trim()
+                        regionKeys = regionKeys + (regionId to trimmed)
+                        onRegionKeyChanged(regionId, trimmed)
+                    },
                     stopsById = stopsById,
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
@@ -1090,6 +1114,10 @@ private fun RegionPickerOverlay(
     val q = query.trim().lowercase()
     val searching = q.isNotEmpty()
     val tokens = remember(q) { q.split(" ").filter { it.isNotEmpty() } }
+    val listState = rememberLazyListState()
+    LaunchedEffect(searching, selectedCountry, selectedPlace) {
+        listState.scrollToItem(0)
+    }
 
     val countryRows = remember(regions, proxyEnabled) {
         regions.groupBy { it.country.ifBlank { "Other" } }
@@ -1270,7 +1298,7 @@ private fun RegionPickerOverlay(
                     unfocusedContainerColor = Color.Transparent,
                 ),
             )
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     searching -> {
                         if (rankedRegions.isEmpty()) {
@@ -1382,9 +1410,11 @@ private fun RegionPickerRow(
                 fontWeight = if (r.id == currentId) FontWeight.Bold else FontWeight.Normal,
             )
             val proxyCapable = proxyRegionKey(r.id) != null
+            val keyedCapable = r.keyLiveVehicleUrl != null
             val liveNow = r.live || (proxyCapable && proxyEnabled)
             val status = when {
                 r.live -> "Live buses · timetables"
+                keyedCapable -> "Live buses need API key · timetables"
                 proxyCapable && proxyEnabled -> "Live buses via proxy · timetables"
                 proxyCapable -> "Live proxy available · timetables"
                 else -> "Timetables only"
@@ -1393,7 +1423,7 @@ private fun RegionPickerRow(
                 status,
                 color = when {
                     liveNow -> Color(0xFF35C46B)
-                    proxyCapable -> Color(0xFFE0A85C)
+                    proxyCapable || keyedCapable -> Color(0xFFE0A85C)
                     else -> Color(0xFF7A8A99)
                 },
                 fontSize = 12.sp,
@@ -1469,6 +1499,10 @@ private fun HomePanel(
     rows: List<DepartureOption>,
     inactiveRoutes: List<InactiveRoute>,
     alerts: List<ServiceAlert>,
+    keyedLiveUrl: String?,
+    hasApiKey: Boolean,
+    keyInfo: String,
+    onSaveApiKey: (String) -> Unit,
     stopsById: Map<String, Stop>,
     favorites: Set<String>,
     loading: Boolean,
@@ -1484,6 +1518,7 @@ private fun HomePanel(
     onCollapsedChange: (Boolean) -> Unit,
 ) {
     var showInactive by remember { mutableStateOf(false) }
+    var keyInput by remember(keyedLiveUrl) { mutableStateOf("") }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
             Surface(
@@ -1519,6 +1554,53 @@ private fun HomePanel(
                     )
                 }
             }
+            if (!loading && error == null && !keyedLiveUrl.isNullOrBlank() && !hasApiKey) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF152536))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Live buses here need a free API key", color = Color(0xFF9CD8FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (keyInfo.isNotBlank()) {
+                        Text(keyInfo, color = Muted, fontSize = 10.sp, maxLines = 2)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = keyInput,
+                            onValueChange = { keyInput = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = { Text("Paste API key", color = Color(0xFF8FA0AE), fontSize = 13.sp) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = AppGreen,
+                                unfocusedBorderColor = Color(0xFF2A3540),
+                                cursorColor = AppGreen,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                            ),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                .clickable { if (keyInput.isNotBlank()) onSaveApiKey(keyInput) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (keyInput.isNotBlank()) AppGreen else Color(0xFF24303B),
+                        ) {
+                            Text(
+                                "Save",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
             if (!loading && error == null && alerts.isNotEmpty()) {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
@@ -1527,7 +1609,7 @@ private fun HomePanel(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    alerts.take(2).forEach { alert ->
+                    alerts.take(1).forEach { alert ->
                         Row(verticalAlignment = Alignment.Top) {
                             Icon(
                                 Icons.Filled.Warning,
@@ -1554,9 +1636,9 @@ private fun HomePanel(
                             }
                         }
                     }
-                    if (alerts.size > 2) {
+                    if (alerts.size > 1) {
                         Text(
-                            "+${alerts.size - 2} more alert${if (alerts.size - 2 == 1) "" else "s"}",
+                            "+${alerts.size - 1} more alert${if (alerts.size - 1 == 1) "" else "s"}",
                             color = Color(0xFFFFC107),
                             fontSize = 11.sp,
                         )

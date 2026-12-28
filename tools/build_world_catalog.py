@@ -55,21 +55,34 @@ def main():
 
     # Keyless realtime feeds keyed by the static schedule they reference.
     rt = defaultdict(lambda: {"vp": [], "tu": [], "sa": []})
+    rt_keyed = defaultdict(lambda: {"vp": [], "tu": [], "sa": [], "param": "", "in": "", "info": ""})
     for path in glob.glob(os.path.join(mdb, "catalogs/sources/gtfs/realtime/*.json")):
         d = json.load(open(path))
         urls = d.get("urls") or {}
-        if not active(d) or not is_keyless(urls):
+        if not active(d):
             continue
         link = urls.get("direct_download")
         if not link or not link.startswith("https://"):
+            continue
+        auth_type = urls.get("authentication_type", "missing")
+        keyless = auth_type in (None, 0, "missing")
+        if not keyless and auth_type not in (1, 2):
             continue
         for ref in d.get("static_reference") or []:
             sid = str(ref)
             if sid not in schedules:
                 continue
             for entity in d.get("entity_type") or []:
-                if entity in ("vp", "tu", "sa"):
+                if entity not in ("vp", "tu", "sa"):
+                    continue
+                if keyless:
                     rt[sid][entity].append(link)
+                elif not rt[sid]["vp"]:
+                    rt_keyed[sid][entity].append(link)
+                    if not rt_keyed[sid]["param"]:
+                        rt_keyed[sid]["param"] = urls.get("api_key_parameter_name") or ""
+                        rt_keyed[sid]["in"] = "query" if auth_type == 1 else "header"
+                        rt_keyed[sid]["info"] = urls.get("authentication_info") or ""
 
     # Choose display names, disambiguating duplicate places with the provider name.
     raw = []
@@ -115,6 +128,11 @@ def main():
             "vp": rt[sid]["vp"][0] if rt[sid]["vp"] else None,
             "tu": rt[sid]["tu"][0] if rt[sid]["tu"] else None,
             "sa": rt[sid]["sa"][0] if rt[sid]["sa"] else None,
+            "keyVp": None if rt[sid]["vp"] else (rt_keyed[sid]["vp"][0] if rt_keyed[sid]["vp"] else None),
+            "keyTu": None if rt[sid]["vp"] else (rt_keyed[sid]["tu"][0] if rt_keyed[sid]["tu"] else None),
+            "keyParam": None if rt[sid]["vp"] else rt_keyed[sid]["param"],
+            "keyIn": None if rt[sid]["vp"] else rt_keyed[sid]["in"],
+            "keyInfo": None if rt[sid]["vp"] else rt_keyed[sid]["info"],
         })
 
     regions = []
@@ -142,6 +160,16 @@ def main():
             item["tu"] = r["tu"]
         if r["sa"]:
             item["sa"] = r["sa"]
+        if r["keyVp"]:
+            item["keyVp"] = r["keyVp"]
+            if r["keyTu"]:
+                item["keyTu"] = r["keyTu"]
+            if r["keyParam"]:
+                item["keyParam"] = r["keyParam"]
+            if r["keyIn"]:
+                item["keyIn"] = r["keyIn"]
+            if r["keyInfo"]:
+                item["keyInfo"] = r["keyInfo"]
         regions.append(item)
 
     # Merge extra static regions from Organic Maps gtfs-osm-matcher (e.g. many Japanese cities).
@@ -207,7 +235,8 @@ def main():
 
     live = [r for r in regions if r.get("vp")]
     countries = len({r["cc"] for r in regions})
-    print(f"{args.out}: {len(regions)} regions, {len(live)} with keyless live vehicles, {countries} countries, {os.path.getsize(args.out) // 1024} KiB")
+    keyed = [r for r in regions if r.get("keyVp")]
+    print(f"{args.out}: {len(regions)} regions, {len(live)} keyless live, {len(keyed)} keyed live, {countries} countries, {os.path.getsize(args.out) // 1024} KiB")
     print("top countries:", Counter(r["cc"] for r in regions).most_common(10))
     print("live countries:", Counter(r["cc"] for r in live).most_common(15))
     print("sample live:", [(r["name"], r.get("vp")) for r in live[:5]])

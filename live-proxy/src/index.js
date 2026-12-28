@@ -489,6 +489,21 @@ const ALERT_CAUSES = {
   11: "POLICE_ACTIVITY", 12: "MEDICAL_EMERGENCY",
 };
 
+function cleanAlertText(value) {
+  return String(value || "")
+    .replace(/&#13;|&#x0*d;/gi, "")
+    .replace(/&#10;|&#x0*a;/gi, "\n")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/<[^>]+>/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function translatedText(field) {
   if (!field) return "";
   let fallback = "";
@@ -496,7 +511,7 @@ function translatedText(field) {
     const tf = fields(tr.v);
     const txt = first(tf, 1);
     if (!txt) continue;
-    const value = text(txt.v);
+    const value = cleanAlertText(text(txt.v));
     const lang = first(tf, 2);
     if (lang && text(lang.v).toLowerCase().startsWith("en")) return value;
     if (!fallback) fallback = value;
@@ -570,7 +585,7 @@ export function parseJsonGtfsRtAlerts(obj) {
       if (Array.isArray(v.translation)) {
         const en = v.translation.find((t) => String(t.language || "").toLowerCase().startsWith("en"));
         const t = en || v.translation[0];
-        return t && t.text ? String(t.text) : "";
+        return t && t.text ? cleanAlertText(String(t.text)) : "";
       }
       return "";
     };
@@ -776,10 +791,26 @@ async function readBodyBytes(resp) {
   return bytes;
 }
 
-async function fetchGtfsRt(vpUrl, tuUrl, tz) {
-  const fetchOne = (u) => fetch(u, {
-    headers: { Accept: "*/*", "Accept-Encoding": "identity", "User-Agent": "OrganicBuses/1.0 GTFS-RT" },
-  });
+function upstreamKeyedUrl(u, key, keyParam, keyIn) {
+  if (!key) return { url: u, headers: {} };
+  const param = keyParam || (keyIn === "header" ? "Authorization" : "key");
+  if (keyIn === "header") return { url: u, headers: { [param]: key } };
+  try {
+    const parsed = new URL(u);
+    parsed.searchParams.set(param, key);
+    return { url: parsed.toString(), headers: {} };
+  } catch (e) {
+    return { url: u, headers: {} };
+  }
+}
+
+async function fetchGtfsRt(vpUrl, tuUrl, tz, key = "", keyParam = "", keyIn = "") {
+  const fetchOne = (rawUrl) => {
+    const { url: targetUrl, headers } = upstreamKeyedUrl(rawUrl, key, keyParam, keyIn);
+    return fetch(targetUrl, {
+      headers: { Accept: "*/*", "Accept-Encoding": "identity", "User-Agent": "OrganicBuses/1.0 GTFS-RT", ...headers },
+    });
+  };
   const [vpRes, tuRes] = await Promise.all([
     fetchOne(vpUrl),
     tuUrl ? fetchOne(tuUrl).catch(() => null) : Promise.resolve(null),
@@ -854,7 +885,14 @@ export default {
       if (!vpUrl) return json({ error: "valid http(s) feed url required" }, 400);
       if (tripsRaw && !tuUrl) return json({ error: "invalid trips url" }, 400);
       try {
-        return json(await fetchGtfsRt(vpUrl.toString(), tuUrl ? tuUrl.toString() : null, url.searchParams.get("tz") || "UTC"));
+        return json(await fetchGtfsRt(
+          vpUrl.toString(),
+          tuUrl ? tuUrl.toString() : null,
+          url.searchParams.get("tz") || "UTC",
+          request.headers.get("X-Upstream-Key") || "",
+          url.searchParams.get("keyParam") || "",
+          url.searchParams.get("keyIn") || "",
+        ));
       } catch (e) {
         return json({ error: "gtfs-rt fetch failed", detail: String(e) }, 502);
       }

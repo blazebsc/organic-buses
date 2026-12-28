@@ -43,6 +43,11 @@ class MainActivity : ComponentActivity() {
                 DEFAULT_LIVE_PROXY_URL
             } else storedProxy
             var proxyUrl by remember { mutableStateOf(initialProxyUrl) }
+            val initialRegionKeys = remember {
+                prefs.all.mapNotNull { (k, v) ->
+                    if (k.startsWith("key_") && v is String && v.isNotBlank()) k.removePrefix("key_") to v else null
+                }.toMap()
+            }
             App(
                 userLocation = location,
                 initialFavorites = favorites,
@@ -57,6 +62,11 @@ class MainActivity : ComponentActivity() {
                 },
                 initialProxyEnabled = proxyEnabled,
                 initialProxyUrl = proxyUrl,
+                initialRegionKeys = initialRegionKeys,
+                onRegionKeyChanged = { id, key ->
+                    if (key.isBlank()) prefs.edit().remove("key_$id").apply()
+                    else prefs.edit().putString("key_$id", key).apply()
+                },
                 onProxyChanged = { en, url ->
                     proxyEnabled = en
                     proxyUrl = url
