@@ -740,6 +740,21 @@ fun App(
             departuresByStop(trips, routesById, activeVehicles, nowSecs, stopFilter = watchedStopIds)
         }
         val nearbyRows = remember(nearby, departures) { nearbyRouteRows(nearby, departures) }
+        val widgetSnapshot = remember(
+            currentRegion.shortName, currentRegion.name, referenceLabel, nearbyRows, favoriteRouteIds,
+        ) {
+            buildWidgetSnapshot(
+                regionName = currentRegion.shortName.ifBlank { currentRegion.name },
+                referenceLabel = referenceLabel,
+                rows = nearbyRows,
+                favoriteRouteIds = favoriteRouteIds,
+            )
+        }
+        LaunchedEffect(widgetSnapshot, loading) {
+            if (!loading) {
+                platformUpdateWidgetSnapshot(widgetSnapshot.title, widgetSnapshot.subtitle, widgetSnapshot.lines)
+            }
+        }
         val stopDeps: List<DepartureOption> = selectedStopId?.let { departures[it] }.orEmpty()
 
         val journeys: List<Journey> = remember(

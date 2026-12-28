@@ -23,6 +23,7 @@ class OrganicBusesApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        initAndroidWidget(this)
         try {
             organicMaps = OrganicMaps(
                 this,

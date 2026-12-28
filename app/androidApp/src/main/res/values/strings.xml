@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Organic Buses</string>
+    <string name="widget_empty_subtitle">Open app to load nearby departures</string>
 </resources>

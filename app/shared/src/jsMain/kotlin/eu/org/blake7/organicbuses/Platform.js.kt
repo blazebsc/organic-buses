@@ -99,3 +99,5 @@ actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: 
         schedule(delaySeconds.coerceAtLeast(1) * 1000, title, message)
     }
 }
+
+actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) = Unit
