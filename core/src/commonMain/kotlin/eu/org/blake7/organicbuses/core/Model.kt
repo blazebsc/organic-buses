@@ -113,3 +113,72 @@ data class ServiceAlert(
 
 /** Stops served by a route (deduped, in first-appearance order across its directions). */
 fun Route.stopIds(): List<String> = directions.flatMap { d -> d.stops.map { it.id } }.distinct()
+
+
+@Serializable
+data class FareInfo(
+    val fareId: String = "",
+    val price: Double = 0.0,
+    val currency: String = "",
+    val paymentMethod: Int = 0,
+    val transfers: Int? = null,
+    val transferDurationSecs: Int? = null,
+)
+
+internal data class FareRule(val fareId: String, val routeId: String)
+
+/** Route-to-fare assignment from GTFS fare_attributes/fare_rules, including single-fare feeds. */
+internal fun resolveRouteFares(
+    fares: List<FareInfo>,
+    rules: List<FareRule>,
+    routeIds: List<String>,
+): Map<String, FareInfo> {
+    val byId = fares.associateBy { it.fareId }
+    val byRoute = LinkedHashMap<String, String>()
+    var defaultFareId: String? = null
+    for (rule in rules) {
+        if (rule.routeId.isEmpty()) {
+            if (defaultFareId == null) defaultFareId = rule.fareId
+        } else if (rule.routeId !in byRoute) {
+            byRoute[rule.routeId] = rule.fareId
+        }
+    }
+    val singleFare = if (rules.isEmpty() && fares.size == 1) fares.first() else null
+    val out = LinkedHashMap<String, FareInfo>()
+    for (routeId in routeIds) {
+        val fareId = byRoute[routeId] ?: defaultFareId
+        val fare = fareId?.let { byId[it] } ?: singleFare
+        if (fare != null) out[routeId] = fare
+    }
+    return out
+}
+
+/** Human-readable fare summary for route details. */
+fun fareSummary(fare: FareInfo): String {
+    val whole = fare.price.toLong()
+    val cents = ((fare.price - whole) * 100 + 0.5).toInt()
+    val num = if (cents == 0) whole.toString() else "$whole.${cents.toString().padStart(2, '0')}"
+    val currency = fare.currency.uppercase()
+    val symbol = when (currency) {
+        "USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN" -> "$"
+        "EUR" -> "€"
+        "GBP" -> "£"
+        "JPY", "CNY" -> "¥"
+        "INR" -> "₹"
+        else -> ""
+    }
+    val priceText = if (symbol.isNotEmpty()) "$symbol$num $currency" else "$num $currency".trim()
+    val parts = ArrayList<String>()
+    parts.add(priceText)
+    parts.add(if (fare.paymentMethod == 1) "Pay before boarding" else "Pay on board")
+    val transfers = fare.transfers
+    val durationMin = fare.transferDurationSecs?.let { (it / 60).coerceAtLeast(1) }
+    when {
+        transfers == 0 -> parts.add("No transfers")
+        durationMin != null -> parts.add("Transfers within $durationMin min")
+        transfers == null -> parts.add("Unlimited transfers")
+        transfers == 1 -> parts.add("1 transfer")
+        else -> parts.add("$transfers transfers")
+    }
+    return parts.joinToString(" · ")
+}

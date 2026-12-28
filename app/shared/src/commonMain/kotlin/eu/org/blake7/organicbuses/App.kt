@@ -91,6 +91,7 @@ import eu.org.blake7.organicbuses.core.BikeStation
 import eu.org.blake7.organicbuses.core.CrowdingApi
 import eu.org.blake7.organicbuses.core.CrowdingSummary
 import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
+import eu.org.blake7.organicbuses.core.FareInfo
 import eu.org.blake7.organicbuses.core.HORIZONS_STATIC_GTFS_URL
 import eu.org.blake7.organicbuses.core.DepartureOption
 import eu.org.blake7.organicbuses.core.Direction
@@ -110,6 +111,7 @@ import eu.org.blake7.organicbuses.core.TransitousApi
 import eu.org.blake7.organicbuses.core.Trip
 import eu.org.blake7.organicbuses.core.Vehicle
 import eu.org.blake7.organicbuses.core.departuresByStop
+import eu.org.blake7.organicbuses.core.fareSummary
 import eu.org.blake7.organicbuses.core.filterToOtagoNetwork
 import eu.org.blake7.organicbuses.core.formatTimeOfDay
 import eu.org.blake7.organicbuses.core.haversineMeters
@@ -332,6 +334,7 @@ fun App(
         var horizonsRouteStops by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
         var regionFitZoom by remember { mutableStateOf(12.0) }
         var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
+        var routeFares by remember { mutableStateOf<Map<String, FareInfo>>(emptyMap()) }
         var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
         var trips by remember { mutableStateOf<List<Trip>>(emptyList()) }
         var vehicles by remember { mutableStateOf<List<Vehicle>>(emptyList()) }
@@ -426,6 +429,7 @@ fun App(
             if (foundRegion == null && regionId.startsWith("mdb-") && !worldCatalogLoaded) return@LaunchedEffect
             val region = foundRegion ?: NzRegions.builtin.first()
             routes = emptyList()
+            routeFares = emptyMap()
             stops = emptyList()
             trips = emptyList()
             vehicles = emptyList()
@@ -466,6 +470,7 @@ fun App(
                     stops = data.stops
                     trips = data.trips
                     routes = data.routes
+                    routeFares = data.routeFares
                     if (data.stops.isNotEmpty()) {
                         var minLat = Double.MAX_VALUE
                         var maxLat = -Double.MAX_VALUE
@@ -1176,6 +1181,7 @@ fun App(
                         stopsById = stopsById,
                         alerts = activeAlerts.filter { alert -> route.id in alert.routeIds || route.shortName in alert.routeIds },
                         onOpenAlerts = { showAlerts = true },
+                        fare = routeFares[route.id],
                         crowding = crowdingByRoute[route.id],
                         onReportCrowding = { level ->
                             uiScope.launch {
@@ -2254,6 +2260,7 @@ private fun RouteDetailPanel(
     stopsById: Map<String, Stop>,
     alerts: List<ServiceAlert>,
     onOpenAlerts: () -> Unit,
+    fare: FareInfo?,
     crowding: CrowdingSummary?,
     onReportCrowding: (Int) -> Unit,
     favorite: Boolean,
@@ -2348,6 +2355,16 @@ private fun RouteDetailPanel(
                     if (alerts.size > 2) {
                         Text("+${alerts.size - 2} more · tap to view", color = Color(0xFFFFC107), fontSize = 11.sp)
                     }
+                }
+            }
+            if (fare != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Fare", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(fareSummary(fare), color = Color(0xFFD7DEE5), fontSize = 12.sp)
                 }
             }
             Column(

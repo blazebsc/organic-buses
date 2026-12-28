@@ -18,6 +18,7 @@ data class GtfsData(
     val trips: List<Trip>,
     val shapes: Map<String, Shape>,
     val timezone: String = "UTC",
+    val routeFares: Map<String, FareInfo> = emptyMap(),
 )
 
 /** Split the Otago feed into its Dunedin (OTA00) or Queenstown (OTA01) network. */
@@ -369,12 +370,43 @@ private fun parseGtfs(zip: ZipArchive, todayOverride: LocalDate?): GtfsData {
         routes.add(rawRoute.copy(directions = directions, extent = extent))
     }
 
+    val fareList = ArrayList<FareInfo>()
+    zip.forEachCsv("fare_attributes.txt") { h, f ->
+        val fareId = h.col(f, "fare_id")
+        val price = h.col(f, "price").toDoubleOrNull()
+        if (fareId.isNotEmpty() && price != null) {
+            fareList.add(
+                FareInfo(
+                    fareId = fareId,
+                    price = price,
+                    currency = h.col(f, "currency_type"),
+                    paymentMethod = h.col(f, "payment_method").toIntOrNull() ?: 0,
+                    transfers = h.col(f, "transfers").toIntOrNull(),
+                    transferDurationSecs = h.col(f, "transfer_duration").toIntOrNull(),
+                )
+            )
+        }
+    }
+    val fareRules = ArrayList<FareRule>()
+    zip.forEachCsv("fare_rules.txt") { h, f ->
+        val fareId = h.col(f, "fare_id")
+        if (fareId.isNotEmpty()) {
+            fareRules.add(FareRule(fareId = fareId, routeId = h.col(f, "route_id")))
+        }
+    }
+    val routeFares = if (fareList.isEmpty()) emptyMap() else resolveRouteFares(
+        fares = fareList,
+        rules = fareRules,
+        routeIds = routes.map { it.id },
+    )
+
     return GtfsData(
         routes = routes.sortedBy { it.shortName.padStart(4, '0') },
         stops = stops,
         trips = trips,
         shapes = shapes,
         timezone = agencyTimezone.ifBlank { "UTC" },
+        routeFares = routeFares,
     )
 }
 
