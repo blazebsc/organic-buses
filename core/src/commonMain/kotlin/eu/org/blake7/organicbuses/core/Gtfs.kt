@@ -225,6 +225,7 @@ private fun parseGtfs(zip: ZipArchive, todayOverride: LocalDate?): GtfsData {
             color = color,
             textColor = textColor,
             operator = h.col(f, "agency_id"),
+            routeType = h.col(f, "route_type").toIntOrNull() ?: 3,
         )
     }
 

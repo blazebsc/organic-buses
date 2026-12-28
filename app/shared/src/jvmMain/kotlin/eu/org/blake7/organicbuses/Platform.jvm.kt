@@ -12,3 +12,9 @@ actual fun platformNotifyTripAlert(title: String, message: String) {
     println("TRIP ALERT: $title — $message")
     runCatching { java.awt.Toolkit.getDefaultToolkit().beep() }
 }
+
+actual fun platformInstallAvailable(): Boolean = false
+
+actual fun platformPromptInstall(): Boolean = false
+
+actual fun platformHasOrganicMaps(): Boolean = false

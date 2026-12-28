@@ -11,3 +11,9 @@ actual fun getPlatform(): Platform = AndroidPlatform()
 actual fun platformPrepareTripAlerts() = Unit
 
 actual fun platformNotifyTripAlert(title: String, message: String) = TripAlertNotifier.notify(title, message)
+
+actual fun platformInstallAvailable(): Boolean = false
+
+actual fun platformPromptInstall(): Boolean = false
+
+actual fun platformHasOrganicMaps(): Boolean = true

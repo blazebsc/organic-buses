@@ -7,5 +7,5 @@ workers_dev = true
 assets = { directory = "../app/webApp/build/dist/js/productionExecutable" }
 
 routes = [
-  { pattern = "buses.blake7.eu.org", custom_domain = true }
+  { pattern = "buses.blake7.eu.org/*", zone_name = "blake7.eu.org" }
 ]

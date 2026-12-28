@@ -24,6 +24,10 @@ fun main() {
         val register: dynamic = js("(function() { if ('serviceWorker' in navigator) { window.addEventListener('load', function() { navigator.serviceWorker.register('sw.js').catch(function() {}); }); } })")
         register()
     }
+    runCatching {
+        val capture: dynamic = js("(function() { window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); window.__obInstallPrompt = e; }); })")
+        capture()
+    }
     onWasmReady {
         document.getElementById("loading")?.remove()
         document.body?.style?.setProperty("touch-action", "none")

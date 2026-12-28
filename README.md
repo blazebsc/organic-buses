@@ -7,13 +7,14 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Live nearby departures with route colours, destination, stop name, walking distance and live flags
 - Swipe-down nearby sheet with active lines and an expandable inactive lines list
 - Dark map with route lines, all region stops coloured by route, and live bus markers showing seconds since last GPS ping
-- Route detail with direction toggle, stop list and next departures
+- Route detail with direction toggle, stop list, next departures and route-specific alerts
+- GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
 - Worldwide region catalog generated from Mobility Database and Organic Maps (2,532 regions in 84 countries: 196 with keyless live vehicles, 100 with keyed live feeds and 160 with service alerts). The region picker browses by country, city and operator, with ranked global city/region/provider/country search. Static timetables, live feeds and alerts are loaded on demand.
-- Service alerts banner with active-period filtering and cleaned alert text
+- Service alerts banner with active-period filtering and cleaned alert text, plus a full alerts overlay (effect labels, full descriptions, affected route badges) and route-specific alerts in line details
 - Optional per-region free API key entry for keyed live feeds (stored on-device, passed through the Worker)
-- Trip planner step-by-step details: walking legs, board/alight stops, times, live trip flags and an Open route action
+- Trip planner with leave-now, +30 min, +1 hr and arrive-by time options (via Transitous), plus step-by-step details: walking legs, board/alight stops, times, live trip flags and an Open route action
 - GO trip guidance: live countdown to leave/board/get off/arrive, current-leg highlighting, milestones, leave-now and get-off alert banner, plus local notifications on Android (browser notifications on web where allowed)
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
@@ -84,7 +85,8 @@ MapLibre Compose's web runtime (Skiko WebAssembly). Web builds need Node.js/Yarn
 the Kotlin Gradle plugin. Static GTFS fetches are CORS-proxied through the Worker `/feed` endpoint.
 
 The web app is also an installable PWA with a Web App Manifest and service worker: the app shell,
-previously loaded GTFS timetables, world catalog and alerts are cached for offline use. Deploy the
+previously loaded GTFS timetables, world catalog and alerts are cached for offline use, and an
+Install action appears in the top bar when the browser offers installation. Deploy the
 hosted PWA with `cd web-proxy && npx wrangler deploy` (see [web-proxy/README.md](web-proxy/README.md)).
 Public URL: https://buses.blake7.eu.org
 

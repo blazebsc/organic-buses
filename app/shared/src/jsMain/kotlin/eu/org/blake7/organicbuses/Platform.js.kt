@@ -26,3 +26,21 @@ actual fun platformNotifyTripAlert(title: String, message: String) {
         make(title, message)
     }
 }
+
+actual fun platformInstallAvailable(): Boolean =
+    runCatching {
+        val prompt: dynamic = js("window.__obInstallPrompt")
+        prompt != null
+    }.getOrDefault(false)
+
+actual fun platformPromptInstall(): Boolean {
+    if (!platformInstallAvailable()) return false
+    return runCatching {
+        val prompt: dynamic = js("window.__obInstallPrompt")
+        prompt.prompt()
+        js("delete window.__obInstallPrompt")
+        true
+    }.getOrDefault(false)
+}
+
+actual fun platformHasOrganicMaps(): Boolean = false

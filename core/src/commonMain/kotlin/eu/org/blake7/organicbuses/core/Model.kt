@@ -10,9 +10,35 @@ data class Route(
     val color: String = "888888",
     val textColor: String = "ffffff",
     val operator: String = "",
+    val routeType: Int = 3,
     val extent: RouteExtent? = null,
     val directions: List<Direction> = emptyList(),
 )
+
+/** Human-readable GTFS route_type label (basic and extended ranges). */
+fun routeModeLabel(routeType: Int): String = when (routeType) {
+    0 -> "Tram"
+    1 -> "Metro"
+    2 -> "Train"
+    3 -> "Bus"
+    4 -> "Ferry"
+    5 -> "Cable tram"
+    6 -> "Aerial lift"
+    7 -> "Funicular"
+    11 -> "Trolleybus"
+    12 -> "Monorail"
+    in 100..199 -> "Train"
+    in 200..299 -> "Coach"
+    in 300..399 -> "Rail"
+    in 700..799 -> "Bus"
+    in 800..899 -> "Trolleybus"
+    in 900..999 -> "Tram"
+    in 1000..1099 -> "Ferry"
+    in 1200..1299 -> "Ferry"
+    in 1300..1399 -> "Aerial lift"
+    in 1400..1499 -> "Funicular"
+    else -> "Transit"
+}
 
 @Serializable
 data class RouteExtent(val minLat: Double, val minLon: Double, val maxLat: Double, val maxLon: Double)

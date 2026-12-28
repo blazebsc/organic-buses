@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Layers
@@ -42,6 +43,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Subway
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -106,6 +110,7 @@ import eu.org.blake7.organicbuses.core.nearbyRouteRows
 import eu.org.blake7.organicbuses.core.planJourneys
 import eu.org.blake7.organicbuses.core.proxyRegionKey
 import eu.org.blake7.organicbuses.core.publicLiveRegionKey
+import eu.org.blake7.organicbuses.core.routeModeLabel
 import eu.org.blake7.organicbuses.core.stopIds
 import eu.org.blake7.organicbuses.core.stopsNear
 import eu.org.blake7.organicbuses.core.timeToSeconds
@@ -113,6 +118,7 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -146,7 +152,7 @@ private val DarkStyleUrl = "https://basemaps.cartocdn.com/gl/dark-matter-gl-styl
 private val LightStyleUrl = "https://tiles.openfreemap.org/styles/liberty"
 private val FallbackLocation = LatLon(-40.3554, 175.6113)
 private val PanelBg = Color(0xF210141A)
-private val AppGreen = Color(0xFF1B8A4B)
+internal val AppGreen = Color(0xFF1B8A4B)
 internal val Muted = Color(0xFFAAB4BE)
 private val DividerColor = Color(0xFF1D2630)
 private const val NEARBY_ROUTE_RADIUS = 2600.0
@@ -284,6 +290,8 @@ fun App(
         var useLocation by remember { mutableStateOf(true) }
         var trItineraries by remember { mutableStateOf<List<TrItinerary>>(emptyList()) }
         var trLoading by remember { mutableStateOf(false) }
+        var journeyTimeOffsetMin by remember { mutableStateOf(0) }
+        var journeyArriveBy by remember { mutableStateOf(false) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
         var recenterKey by remember { mutableStateOf(0) }
         var sheetCollapsed by remember { mutableStateOf(false) }
@@ -312,10 +320,27 @@ fun App(
         var selectedStopId by remember { mutableStateOf<String?>(null) }
         var destinationStopId by remember { mutableStateOf<String?>(null) }
         var searchOpen by remember { mutableStateOf(false) }
+        var showAlerts by remember { mutableStateOf(false) }
+        var webInstallAvailable by remember { mutableStateOf(false) }
         var panelHeightPx by remember { mutableStateOf(0) }
+
+        LaunchedEffect(Unit) {
+            while (true) {
+                val available = platformInstallAvailable()
+                if (available != webInstallAvailable) webInstallAvailable = available
+                delay(1500)
+            }
+        }
 
         LaunchedEffect(selectedRouteId, selectedStopId, destinationStopId) {
             sheetCollapsed = false
+        }
+
+        LaunchedEffect(destinationStopId) {
+            if (destinationStopId == null) {
+                journeyTimeOffsetMin = 0
+                journeyArriveBy = false
+            }
         }
 
         val user = userLocation ?: FallbackLocation
@@ -329,11 +354,12 @@ fun App(
         val regionTimeZone = remember(regionTimezone) { zoneOf(regionTimezone) }
 
         BackHandler(
-            enabled = activeGoSession != null || searchOpen || regionPickerOpen || selectedStopId != null ||
-                destinationStopId != null || selectedRouteId != null,
+            enabled = activeGoSession != null || showAlerts || searchOpen || regionPickerOpen ||
+                selectedStopId != null || destinationStopId != null || selectedRouteId != null,
         ) {
             when {
                 activeGoSession != null -> activeGoSession = null
+                showAlerts -> showAlerts = false
                 searchOpen -> searchOpen = false
                 regionPickerOpen -> regionPickerOpen = false
                 selectedStopId != null -> selectedStopId = null
@@ -375,6 +401,9 @@ fun App(
             selectedStopId = null
             destinationStopId = null
             activeGoSession = null
+            showAlerts = false
+            journeyTimeOffsetMin = 0
+            journeyArriveBy = false
             selectedDirectionIdx = 0
             loading = true
             error = null
@@ -574,19 +603,32 @@ fun App(
             else planJourneys(nearby.take(4).map { it.stop.id }, dest, trips, routesById, normalizedVehicles, nowSecs)
         }
 
-        LaunchedEffect(destinationStopId, regionId, reference.lat, reference.lon) {
+        LaunchedEffect(
+            destinationStopId, regionId, reference.lat, reference.lon, journeyTimeOffsetMin, journeyArriveBy,
+        ) {
             val dest = destinationStop
             trItineraries = emptyList()
             trLoading = false
             if (dest == null || regionId == NzRegions.HORIZONS_ID) return@LaunchedEffect
             trLoading = true
-            runCatching { transitous.plan(reference.lat, reference.lon, dest.lat, dest.lon, nowIsoUtc()) }
-                .onSuccess { trItineraries = it }
+            val timeIso = nowIsoUtc(journeyTimeOffsetMin)
+            runCatching {
+                transitous.plan(
+                    reference.lat, reference.lon, dest.lat, dest.lon, timeIso,
+                    arriveBy = journeyArriveBy,
+                )
+            }.onSuccess { trItineraries = it }
             trLoading = false
         }
-        val uiJourneys: List<UiJourney> = remember(trItineraries, journeys, routesById, stopsById, regionTimeZone) {
-            if (trItineraries.isNotEmpty()) trItineraries.map { trToUi(it, regionTimeZone) }
-            else journeys.map { localToUi(it, routesById, stopsById) }
+        val customJourneyTime = journeyTimeOffsetMin != 0 || journeyArriveBy
+        val uiJourneys: List<UiJourney> = remember(
+            trItineraries, journeys, routesById, stopsById, regionTimeZone, customJourneyTime,
+        ) {
+            when {
+                trItineraries.isNotEmpty() -> trItineraries.map { trToUi(it, regionTimeZone) }
+                customJourneyTime -> emptyList()
+                else -> journeys.map { localToUi(it, routesById, stopsById) }
+            }
         }
 
         val markerVehicles: List<Pair<Vehicle, Route?>> = remember(activeVehicles, routesById, selectedRouteId, regionBounds) {
@@ -900,9 +942,23 @@ fun App(
                             Icon(Icons.Filled.Layers, contentDescription = "Map style", tint = Color.White)
                         }
                     }
-                    Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
-                        Box(Modifier.clickable { onOpenOm(selectedRouteId ?: "107") }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            Text("OM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (webInstallAvailable) {
+                        Surface(color = Color(0xFF1B8A4B), shape = RoundedCornerShape(50)) {
+                            Box(
+                                Modifier.clickable {
+                                    platformPromptInstall()
+                                    webInstallAvailable = false
+                                }.padding(horizontal = 11.dp, vertical = 10.dp),
+                            ) {
+                                Text("Install", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (platformHasOrganicMaps()) {
+                        Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
+                            Box(Modifier.clickable { onOpenOm(selectedRouteId ?: "107") }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Text("OM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                         }
                     }
                 }
@@ -966,6 +1022,8 @@ fun App(
                         liveCount = liveCount,
                         departures = departures.values.flatten().filter { it.route.id == route.id },
                         stopsById = stopsById,
+                        alerts = activeAlerts.filter { alert -> route.id in alert.routeIds || route.shortName in alert.routeIds },
+                        onOpenAlerts = { showAlerts = true },
                         favorite = route.id in favorites,
                         onToggleFavorite = {
                             favorites = if (route.id in favorites) favorites - route.id else favorites + route.id
@@ -986,6 +1044,14 @@ fun App(
                     onCollapsedChange = { sheetCollapsed = it },
                     loading = trLoading,
                     onBack = { destinationStopId = null },
+                    customTime = customJourneyTime,
+                    timeOptionsEnabled = regionId != NzRegions.HORIZONS_ID,
+                    timeOffsetMin = journeyTimeOffsetMin,
+                    arriveBy = journeyArriveBy,
+                    onTimeChange = { offset, arrive ->
+                        journeyTimeOffsetMin = offset
+                        journeyArriveBy = arrive
+                    },
                     onStart = { j ->
                         val nowEpoch = epochSecondsNow()
                         val nowDay = nowSecondsOfDay(regionTimeZone)
@@ -1008,6 +1074,7 @@ fun App(
                     rows = nearbyRows,
                     inactiveRoutes = inactiveLines,
                     alerts = activeAlerts,
+                    onOpenAlerts = { showAlerts = true },
                     keyedLiveUrl = currentKeyVehicleUrl,
                     hasApiKey = currentApiKey.isNotBlank(),
                     keyInfo = currentRegion.keyInfo.orEmpty(),
@@ -1096,6 +1163,10 @@ fun App(
                         }
                     },
                 )
+            }
+
+            if (showAlerts) {
+                AlertsOverlay(alerts = activeAlerts, routes = routes, onClose = { showAlerts = false })
             }
 
             activeGoSession?.let { session ->
@@ -1519,6 +1590,7 @@ private fun HomePanel(
     rows: List<DepartureOption>,
     inactiveRoutes: List<InactiveRoute>,
     alerts: List<ServiceAlert>,
+    onOpenAlerts: () -> Unit,
     keyedLiveUrl: String?,
     hasApiKey: Boolean,
     keyInfo: String,
@@ -1626,6 +1698,7 @@ private fun HomePanel(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF3A2A12))
+                        .clickable { onOpenAlerts() }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -1656,13 +1729,13 @@ private fun HomePanel(
                             }
                         }
                     }
-                    if (alerts.size > 1) {
-                        Text(
-                            "+${alerts.size - 1} more alert${if (alerts.size - 1 == 1) "" else "s"}",
-                            color = Color(0xFFFFC107),
-                            fontSize = 11.sp,
-                        )
-                    }
+                    Text(
+                        if (alerts.size > 1) "View all ${alerts.size} alerts"
+                        else "Tap to view alert",
+                        color = Color(0xFFFFC107),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
             when {
@@ -1777,7 +1850,15 @@ private fun NearbyRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(dep.route.shortName, color = bright, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(dep.route.shortName, color = bright, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                if (routeModeLabel(dep.route.routeType) != "Bus") {
+                    Spacer(Modifier.width(8.dp))
+                    ModeIcon(dep.route.routeType, bright, Modifier.size(20.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(routeModeLabel(dep.route.routeType), color = bright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             Text("→ ${dep.headsign}", color = bright, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text(
                 (stop?.name ?: "") + (if (meters != null) " · ${formatDistance(meters)} · ${walkMinutes(meters)} min walk" else ""),
@@ -1820,7 +1901,7 @@ private fun NearbyRow(
 }
 
 @Composable
-private fun RouteBadge(route: Route, modifier: Modifier = Modifier) {
+internal fun RouteBadge(route: Route, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = brightColor(route.color)) {
         Text(
             route.shortName.ifBlank { route.id },
@@ -1839,6 +1920,8 @@ private fun RouteDetailPanel(
     liveCount: Int,
     departures: List<DepartureOption>,
     stopsById: Map<String, Stop>,
+    alerts: List<ServiceAlert>,
+    onOpenAlerts: () -> Unit,
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
     onDirection: (Int) -> Unit,
@@ -1860,8 +1943,10 @@ private fun RouteDetailPanel(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(route.longName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    val mode = routeModeLabel(route.routeType)
                     Text(
-                        if (liveCount > 0) "$liveCount bus${if (liveCount == 1) "" else "es"} live" else "No buses live right now",
+                        (if (mode != "Bus") "$mode · " else "") +
+                            (if (liveCount > 0) "$liveCount vehicle${if (liveCount == 1) "" else "s"} live" else "No live vehicles right now"),
                         color = if (liveCount > 0) Color(0xFF6FE39A) else Muted,
                         fontSize = 12.sp,
                         fontWeight = if (liveCount > 0) FontWeight.Bold else FontWeight.Normal,
@@ -1895,6 +1980,38 @@ private fun RouteDetailPanel(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             )
                         }
+                    }
+                }
+            }
+            if (alerts.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF2A2012))
+                        .clickable { onOpenAlerts() }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    alerts.take(2).forEach { alert ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = Color(0xFFFFC107),
+                                modifier = Modifier.size(16.dp).padding(top = 1.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                alert.header.ifBlank { alert.effect.ifBlank { "Service alert" } },
+                                color = Color(0xFFFFE0B2),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                    if (alerts.size > 2) {
+                        Text("+${alerts.size - 2} more · tap to view", color = Color(0xFFFFC107), fontSize = 11.sp)
                     }
                 }
             }
@@ -2048,10 +2165,27 @@ private fun localHm(iso: String, zone: TimeZone): String {
     }
 }
 
-private fun nowIsoUtc(): String {
-    val s = Clock.System.now().toString()
-    val base = s.substringBefore('.')
+private fun nowIsoUtc(offsetMinutes: Int = 0): String {
+    val instant = if (offsetMinutes == 0) Clock.System.now() else Clock.System.now() + offsetMinutes.minutes
+    val base = instant.toString().substringBefore('.')
     return if (base.endsWith("Z")) base else base + "Z"
+}
+
+@Composable
+private fun JourneyTimeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) Color(0xFF1B8A4B) else Color(0xFF1B222B),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Color(0xFFC9D3DC),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
 }
 
 @Composable
@@ -2059,6 +2193,11 @@ private fun JourneyPanel(
     destination: Stop,
     journeys: List<UiJourney>,
     loading: Boolean,
+    customTime: Boolean,
+    timeOptionsEnabled: Boolean,
+    timeOffsetMin: Int,
+    arriveBy: Boolean,
+    onTimeChange: (Int, Boolean) -> Unit,
     onBack: () -> Unit,
     onStart: (UiJourney) -> Unit,
     onOpen: (UiJourney) -> Unit,
@@ -2223,6 +2362,35 @@ private fun JourneyPanel(
                     }
                 }
                 Rule()
+                if (timeOptionsEnabled) {
+                    LazyRow(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            JourneyTimeChip("Leave now", !arriveBy && timeOffsetMin == 0) {
+                                onTimeChange(0, false)
+                            }
+                        }
+                        item {
+                            JourneyTimeChip("+30 min", !arriveBy && timeOffsetMin == 30) {
+                                onTimeChange(30, false)
+                            }
+                        }
+                        item {
+                            JourneyTimeChip("+1 hr", !arriveBy && timeOffsetMin == 60) {
+                                onTimeChange(60, false)
+                            }
+                        }
+                        item {
+                            JourneyTimeChip("Arrive by +1 hr", arriveBy && timeOffsetMin == 60) {
+                                onTimeChange(60, true)
+                            }
+                        }
+                    }
+                    Rule()
+                }
                 when {
                     loading && journeys.isEmpty() -> Row(
                         Modifier.padding(16.dp),
@@ -2232,7 +2400,11 @@ private fun JourneyPanel(
                         Spacer(Modifier.width(10.dp))
                         Text("Finding routes...", color = Muted)
                     }
-                    journeys.isEmpty() -> Text("No routes found to this stop right now", color = Muted, modifier = Modifier.padding(16.dp))
+                    journeys.isEmpty() -> Text(
+                        if (customTime) "No routes found for that time" else "No routes found to this stop right now",
+                        color = Muted,
+                        modifier = Modifier.padding(16.dp),
+                    )
                     else -> journeys.forEach { j ->
                         Column(
                             Modifier.fillMaxWidth().clickable { selectedJourney = j }.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -2458,6 +2630,18 @@ private fun isActiveVehicle(v: Vehicle): Boolean {
 }
 
 @Composable
+private fun ModeIcon(routeType: Int, tint: Color, modifier: Modifier = Modifier) {
+    val icon = when (routeModeLabel(routeType)) {
+        "Ferry" -> Icons.Filled.DirectionsBoat
+        "Train", "Rail" -> Icons.Filled.Train
+        "Tram", "Cable tram", "Funicular" -> Icons.Filled.Tram
+        "Metro" -> Icons.Filled.Subway
+        else -> Icons.Filled.DirectionsBus
+    }
+    Icon(icon, contentDescription = routeModeLabel(routeType), tint = tint, modifier = modifier)
+}
+
+@Composable
 private fun BusMarker(route: Route?, timeSecs: Long, onClick: (() -> Unit)? = null) {
     val bg = if (route != null) brightColor(route.color) else Color(0xFF5B6672)
     val fg = if (route != null) readableText(bg) else Color.White
@@ -2480,12 +2664,7 @@ private fun BusMarker(route: Route?, timeSecs: Long, onClick: (() -> Unit)? = nu
                 .border(2.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Filled.DirectionsBus,
-                contentDescription = "Bus",
-                tint = fg,
-                modifier = Modifier.size(15.dp),
-            )
+            ModeIcon(route?.routeType ?: 3, fg, Modifier.size(15.dp))
         }
         if (age >= 0) {
             Text(
