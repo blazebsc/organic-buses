@@ -659,7 +659,7 @@ fun App(
             else -> FallbackLocation
         }
         val referenceLabel = when {
-            useUser -> "Near you"
+            useUser -> LocalAppStrings.current.nearYou
             regionId == NzRegions.HORIZONS_ID -> "Near Palmerston North city centre"
             else -> "Near ${currentRegion.shortName}"
         }
@@ -1190,7 +1190,7 @@ fun App(
                         Spacer(Modifier.width(6.dp))
                         Column {
                             Text("Organic Buses", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text((cr?.shortName ?: "Region") + " ▾", color = Color(0xFF9FB0BF), fontSize = 10.sp)
+                            Text((cr?.shortName ?: LocalAppStrings.current.region) + " ▾", color = Color(0xFF9FB0BF), fontSize = 10.sp)
                         }
                     }
                 }
@@ -1208,7 +1208,7 @@ fun App(
                                     webInstallAvailable = false
                                 }.padding(horizontal = 11.dp, vertical = 10.dp),
                             ) {
-                                Text("Install", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(LocalAppStrings.current.install, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -1598,10 +1598,10 @@ private fun RegionPickerOverlay(
                 }
                 Text(
                     when {
-                        searching -> "Search regions"
-                        selectedPlace != null -> selectedPlace ?: "Choose region"
-                        selectedCountry != null -> selectedCountry ?: "Choose region"
-                        else -> "Choose region"
+                        searching -> LocalAppStrings.current.searchRegions
+                        selectedPlace != null -> selectedPlace ?: LocalAppStrings.current.chooseRegion
+                        selectedCountry != null -> selectedCountry ?: LocalAppStrings.current.chooseRegion
+                        else -> LocalAppStrings.current.chooseRegion
                     },
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -1614,10 +1614,10 @@ private fun RegionPickerOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Use my location", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(LocalAppStrings.current.useMyLocation, color = Color.White, fontWeight = FontWeight.Bold)
                         Text(
                             if (hasLocation) LocalAppStrings.current.nearbyStopsFollow
-                            else "Location unavailable, using city centre",
+                            else LocalAppStrings.current.locationUnavailable,
                             color = Color(0xFF7A8A99),
                             fontSize = 12.sp,
                         )
@@ -1634,7 +1634,7 @@ private fun RegionPickerOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Live vehicle proxy (optional)", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(LocalAppStrings.current.liveProxy, color = Color.White, fontWeight = FontWeight.Bold)
                         Text(
                             "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
                             color = Color(0xFF7A8A99),
@@ -1672,7 +1672,7 @@ private fun RegionPickerOverlay(
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 singleLine = true,
-                placeholder = { Text("Search city, region or country", color = Color(0xFF8FA0AE)) },
+                placeholder = { Text(LocalAppStrings.current.searchCityRegionCountry, color = Color(0xFF8FA0AE)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF8FA0AE)) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
@@ -1734,7 +1734,7 @@ private fun RegionPickerOverlay(
                     selectedPlace == null -> {
                         if (cityRows.isEmpty()) {
                             item {
-                                Text("No regions in this country", color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
+                                Text(LocalAppStrings.current.noRegionsCountry, color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
                             }
                         }
                         items(cityRows, key = { it.label.lowercase() }) { group ->
@@ -1771,7 +1771,7 @@ private fun RegionPickerOverlay(
                     else -> {
                         if (placeRegions.isEmpty()) {
                             item {
-                                Text("No operators in this city", color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
+                                Text(LocalAppStrings.current.noOperatorsCity, color = Muted, modifier = Modifier.fillMaxWidth().padding(20.dp))
                             }
                         }
                         items(placeRegions, key = { it.id }) { r ->
@@ -1810,7 +1810,7 @@ private fun RegionPickerRow(
                 keyedCapable -> "Live buses need API key · timetables"
                 proxyCapable && proxyEnabled -> "Live buses via proxy · timetables"
                 proxyCapable -> "Live proxy available · timetables"
-                else -> "Timetables only"
+                else -> LocalAppStrings.current.timetablesOnly
             }
             Text(
                 status,
@@ -2100,7 +2100,7 @@ private fun HomePanel(
                             onValueChange = { keyInput = it },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
-                            placeholder = { Text("Paste API key", color = Color(0xFF8FA0AE), fontSize = 13.sp) },
+                            placeholder = { Text(LocalAppStrings.current.pasteApiKey, color = Color(0xFF8FA0AE), fontSize = 13.sp) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
@@ -2119,7 +2119,7 @@ private fun HomePanel(
                             color = if (keyInput.isNotBlank()) AppGreen else Color(0xFF24303B),
                         ) {
                             Text(
-                                "Save",
+                                LocalAppStrings.current.save,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
@@ -2149,7 +2149,7 @@ private fun HomePanel(
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    alert.header.ifBlank { alert.effect.ifBlank { "Service alert" } },
+                                    alert.header.ifBlank { alert.effect.ifBlank { LocalAppStrings.current.serviceAlert } },
                                     color = Color(0xFFFFE0B2),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
@@ -2167,7 +2167,7 @@ private fun HomePanel(
                     }
                     Text(
                         if (alerts.size > 1) "View all ${alerts.size} alerts"
-                        else "Tap to view alert",
+                        else LocalAppStrings.current.tapToViewAlert,
                         color = Color(0xFFFFC107),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -2193,7 +2193,7 @@ private fun HomePanel(
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Bike share · $bikeNetworkName",
+                                "${LocalAppStrings.current.bikeShare} · $bikeNetworkName",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
@@ -2206,7 +2206,7 @@ private fun HomePanel(
                             )
                         }
                         Text(
-                            if (showBikes) "Hide" else "Show",
+                            if (showBikes) LocalAppStrings.current.hide else LocalAppStrings.current.show,
                             color = Color(0xFF7FD4FF),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -2255,7 +2255,7 @@ private fun HomePanel(
                 else -> {
                     if (rows.isEmpty()) {
                         Text(
-                            "No upcoming departures nearby",
+                            LocalAppStrings.current.noUpcomingNearby,
                             color = Muted,
                             modifier = Modifier.padding(16.dp),
                         )
@@ -2287,7 +2287,7 @@ private fun HomePanel(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (showInactive) "Hide inactive lines" else "Show inactive lines",
+                        if (showInactive) LocalAppStrings.current.hideInactive else LocalAppStrings.current.showInactive,
                         color = Color(0xFF7FD4FF),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -2313,7 +2313,7 @@ private fun InactiveRouteRow(line: InactiveRoute, onClick: () -> Unit) {
     val dest = route.directions.firstOrNull()?.title?.removePrefix("To ").orEmpty()
     val stopText = line.nearestStop?.let {
         "${it.name} · ${formatDistance(line.meters)} · ${walkMinutes(line.meters)} min walk"
-    } ?: route.longName.ifBlank { "No service right now" }
+    } ?: route.longName.ifBlank { LocalAppStrings.current.noServiceNow }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(14.dp))
@@ -2394,7 +2394,7 @@ private fun NearbyRow(
                 if (dep.live) {
                     Icon(
                         Icons.Filled.Sensors,
-                        contentDescription = "Live",
+                        contentDescription = LocalAppStrings.current.live,
                         tint = bright,
                         modifier = Modifier.size(16.dp).padding(end = 2.dp),
                     )
@@ -2521,7 +2521,7 @@ private fun RouteDetailPanel(
                             )
                             Spacer(Modifier.width(7.dp))
                             Text(
-                                alert.header.ifBlank { alert.effect.ifBlank { "Service alert" } },
+                                alert.header.ifBlank { alert.effect.ifBlank { LocalAppStrings.current.serviceAlert } },
                                 color = Color(0xFFFFE0B2),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
@@ -2644,14 +2644,14 @@ private fun StopDetailPanel(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = if (favorite) "Remove pinned stop" else "Pin stop",
+                        contentDescription = if (favorite) LocalAppStrings.current.removePinnedStop else LocalAppStrings.current.pinStop,
                         tint = if (favorite) Color(0xFF35C46B) else Color(0x88FFFFFF),
                     )
                 }
             }
             Rule()
             if (departures.isEmpty()) {
-                Text("No departures in the next 3 hours", color = Muted, modifier = Modifier.padding(16.dp))
+                Text(LocalAppStrings.current.noDepartures3h, color = Muted, modifier = Modifier.padding(16.dp))
             } else {
                 departures.take(14).forEach { dep ->
                     val bright = brightColor(dep.route.color)
@@ -2668,7 +2668,7 @@ private fun StopDetailPanel(
                         if (dep.live) {
                             Icon(
                                 Icons.Filled.Sensors,
-                                contentDescription = "Live",
+                                contentDescription = LocalAppStrings.current.live,
                                 tint = bright,
                                 modifier = Modifier.size(16.dp).padding(end = 4.dp),
                             )
@@ -2800,10 +2800,10 @@ private fun JourneyPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { selectedJourney = null }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back to trips", tint = Color.White)
+                        Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.backToTrips, tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("Trip steps", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(LocalAppStrings.current.tripSteps, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("To ${destination.name}", color = Muted, fontSize = 12.sp)
                     }
                 }
@@ -2822,7 +2822,7 @@ private fun JourneyPanel(
                     if (detail.live) {
                         Icon(
                             Icons.Filled.Sensors,
-                            contentDescription = "Live",
+                            contentDescription = LocalAppStrings.current.live,
                             tint = Color(0xFF35C46B),
                             modifier = Modifier.size(16.dp),
                         )
@@ -2903,7 +2903,7 @@ private fun JourneyPanel(
                                             modifier = Modifier.size(13.dp),
                                         )
                                         Spacer(Modifier.width(3.dp))
-                                        Text("Live trip", color = Color(0xFF35C46B), fontSize = 11.sp)
+                                        Text(LocalAppStrings.current.liveTrip, color = Color(0xFF35C46B), fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -2984,7 +2984,7 @@ private fun JourneyPanel(
                     Column(Modifier.weight(1f)) {
                         Text("To ${destination.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
-                            if (destination.code.isNotBlank()) "Stop ${destination.code}" else "Destination",
+                            if (destination.code.isNotBlank()) "Stop ${destination.code}" else LocalAppStrings.current.destination,
                             color = Muted,
                             fontSize = 12.sp,
                         )
@@ -3001,7 +3001,7 @@ private fun JourneyPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item {
-                            JourneyTimeChip("Leave now", !arriveBy && timeOffsetMin == 0) {
+                            JourneyTimeChip(LocalAppStrings.current.leaveNow, !arriveBy && timeOffsetMin == 0) {
                                 onTimeChange(0, false)
                             }
                         }
@@ -3016,7 +3016,7 @@ private fun JourneyPanel(
                             }
                         }
                         item {
-                            JourneyTimeChip("Arrive by +1 hr", arriveBy && timeOffsetMin == 60) {
+                            JourneyTimeChip(LocalAppStrings.current.arriveBy1h, arriveBy && timeOffsetMin == 60) {
                                 onTimeChange(60, true)
                             }
                         }
@@ -3030,10 +3030,10 @@ private fun JourneyPanel(
                     ) {
                         CircularProgressIndicator(color = Color(0xFF35C46B), strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text("Finding routes...", color = Muted)
+                        Text(LocalAppStrings.current.findingRoutes, color = Muted)
                     }
                     journeys.isEmpty() -> Text(
-                        if (customTime) "No routes found for that time" else "No routes found to this stop right now",
+                        if (customTime) LocalAppStrings.current.noRoutesTime else LocalAppStrings.current.noRoutesNow,
                         color = Muted,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -3062,7 +3062,7 @@ private fun JourneyPanel(
                                 if (j.live) {
                                     Icon(
                                         Icons.Filled.Sensors,
-                                        contentDescription = "Live",
+                                        contentDescription = LocalAppStrings.current.live,
                                         tint = Color(0xFF35C46B),
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -3091,7 +3091,7 @@ private fun JourneyPanel(
                                     "${leg.routeShortName} → ${leg.headsign} · ${leg.fromName} → ${leg.toName}"
                                 Text(label, color = Muted, fontSize = 12.sp)
                             }
-                            Text("Tap for step-by-step trip details", color = Color(0xFF7A8A99), fontSize = 10.sp)
+                            Text(LocalAppStrings.current.tapForTripDetails, color = Color(0xFF7A8A99), fontSize = 10.sp)
                         }
                         Rule()
                     }
@@ -3139,7 +3139,7 @@ private fun SearchOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (pickingOrigin) "Pick start stop" else "From: ${originName ?: "Near you"}",
+                        if (pickingOrigin) LocalAppStrings.current.pickStartStop else "From: ${originName ?: LocalAppStrings.current.nearYou}",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -3161,7 +3161,7 @@ private fun SearchOverlay(
                         },
                     ) {
                         Text(
-                            if (pickingOrigin) "Cancel" else "Reset to near you",
+                            if (pickingOrigin) LocalAppStrings.current.cancel else LocalAppStrings.current.resetNearYou,
                             color = Color(0xFF7FD4FF),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -3260,11 +3260,11 @@ private fun SearchOverlay(
                     ) {
                         Icon(Icons.Filled.MyLocation, contentDescription = null, tint = Color(0xFF7FD4FF), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text("Use near your location", color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold)
+                        Text(LocalAppStrings.current.useNearLocation, color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold)
                     }
                 }
                 if (routeHits.isNotEmpty()) {
-                    Text("Routes", color = Color(0xFF8FA0AE), fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp))
+                    Text(LocalAppStrings.current.routes, color = Color(0xFF8FA0AE), fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp))
                     routeHits.forEach { r ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onRoute(r) }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -3277,7 +3277,7 @@ private fun SearchOverlay(
                     }
                 }
                 Text(
-                    if (q.isEmpty()) "Nearby stops" else "Stops",
+                    if (q.isEmpty()) LocalAppStrings.current.nearbyStops else LocalAppStrings.current.stops,
                     color = Color(0xFF8FA0AE),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
@@ -3310,7 +3310,7 @@ private fun SearchOverlay(
                 }
                 if (q.isNotEmpty() && routeHits.isEmpty() && stopHits.isEmpty()) {
                     Text(
-                        "No routes or stops found",
+                        LocalAppStrings.current.noRoutesStops,
                         color = Muted,
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                     )

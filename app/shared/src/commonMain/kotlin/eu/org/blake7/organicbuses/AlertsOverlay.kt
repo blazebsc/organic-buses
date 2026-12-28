@@ -48,7 +48,7 @@ internal fun AlertsOverlay(alerts: List<ServiceAlert>, routes: List<Route>, onCl
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = LocalAppStrings.current.back, tint = Color.White)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(LocalAppStrings.current.serviceAlerts, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -86,14 +86,14 @@ internal fun AlertsOverlay(alerts: List<ServiceAlert>, routes: List<Route>, onCl
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        alert.header.ifBlank { "Service alert" },
+                                        alert.header.ifBlank { LocalAppStrings.current.serviceAlert },
                                         color = AlertText,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                     )
                                     val effect = alert.effect.replace('_', ' ').lowercase()
                                         .replaceFirstChar { it.uppercase() }
-                                    if (effect.isNotBlank() && effect != "Unknown effect") {
+                                    if (effect.isNotBlank() && effect != "LocalAppStrings.current.unknownEffect") {
                                         Text(effect, color = AlertAmber, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                     }
                                 }

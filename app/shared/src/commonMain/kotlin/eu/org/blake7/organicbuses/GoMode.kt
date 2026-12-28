@@ -81,19 +81,19 @@ internal fun GoModeOverlay(
                 val stop = s.currentLeg?.toName.orEmpty().ifBlank { destinationName }
                 val msg = "Get ready to get off at $stop"
                 alertMessage = msg
-                platformNotifyTripAlert("Get off soon", msg)
+                platformNotifyTripAlert(strings.goGetOffSoon, msg)
             }
             s.phase == GoPhase.WAIT && s.legIndex == 0 && s.secondsUntil in 0..60 &&
                 notified.add("leave") -> {
                 alertMessage = s.detail
-                platformNotifyTripAlert("Time to leave", s.detail)
+                platformNotifyTripAlert(strings.goTimeToLeave, s.detail)
             }
             s.phase == GoPhase.WALK && s.legIndex == s.windows.lastIndex && s.secondsUntil in 0..90 &&
                 notified.add("arrive") -> {
                 val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
                 val msg = "You are arriving at $name"
                 alertMessage = msg
-                platformNotifyTripAlert("Almost there", msg)
+                platformNotifyTripAlert(strings.goAlmostThere, msg)
             }
             s.phase == GoPhase.ARRIVED && notified.add("done") -> {
                 val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
@@ -111,7 +111,7 @@ internal fun GoModeOverlay(
                 Column(Modifier.weight(1f)) {
                     Text("GO", color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                     Text(
-                        if (destinationName.isNotBlank()) "To $destinationName" else "Trip guidance",
+                        if (destinationName.isNotBlank()) "To $destinationName" else strings.goTripGuidance,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
@@ -229,7 +229,7 @@ internal fun GoModeOverlay(
                                 modifier = Modifier.size(15.dp),
                             )
                             Spacer(Modifier.width(3.dp))
-                            Text("Live", color = Color(0xFF35C46B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(strings.liveLabel, color = Color(0xFF35C46B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -399,7 +399,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                             modifier = Modifier.size(13.dp),
                         )
                         Spacer(Modifier.width(3.dp))
-                        Text("Live trip", color = Color(0xFF35C46B), fontSize = 11.sp)
+                        Text(LocalAppStrings.current.liveTrip, color = Color(0xFF35C46B), fontSize = 11.sp)
                     }
                 }
             }
