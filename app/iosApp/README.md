@@ -51,6 +51,9 @@ but add them under Other Linker Flags if the linker asks).
   `IosHostState.updateLocation(latitude:longitude:)`, which feeds the shared Compose `App`.
 - `IosHostState` in `app/shared/src/iosMain/.../MainViewController.kt` persists region, favourites
   (routes and stops), proxy settings and keyed API keys in `NSUserDefaults`.
+- Local notifications use `UNUserNotificationCenter` in `Platform.ios.kt` for GO alerts, departure
+  reminders and favourite-route disruption alerts, with per-alert dedupe keys persisted in
+  `NSUserDefaults`; `AppDelegate` in `iOSApp.swift` presents banners while the app is foreground.
 - Verified on the simulator: live map/home with arrivals, simulated location ("Near you" and the
   map blue dot), favourite toggle persisted in `NSUserDefaults` (`favorites = 107`), and the pinned
   route surviving a terminate/relaunch.

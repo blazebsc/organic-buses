@@ -13,6 +13,20 @@ actual fun platformNotifyTripAlert(title: String, message: String) {
     runCatching { java.awt.Toolkit.getDefaultToolkit().beep() }
 }
 
+private const val NOTIFIED_ALERT_KEYS = "notified_alert_keys"
+
+private fun alertPrefs() = java.util.prefs.Preferences.userRoot().node("eu/org/blake7/organicbuses")
+
+actual fun platformLoadNotifiedAlertKeys(): List<String> = runCatching {
+    alertPrefs().get(NOTIFIED_ALERT_KEYS, "")
+        .split('\n')
+        .filter { it.isNotBlank() }
+}.getOrDefault(emptyList())
+
+actual fun platformSaveNotifiedAlertKeys(keys: List<String>) {
+    runCatching { alertPrefs().put(NOTIFIED_ALERT_KEYS, keys.joinToString("\n")) }
+}
+
 actual fun platformInstallAvailable(): Boolean = false
 
 actual fun platformPromptInstall(): Boolean = false

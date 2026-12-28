@@ -12,6 +12,12 @@ expect fun platformPrepareTripAlerts()
 /** Show a local get-off / leave-now alert while GO mode is active. */
 expect fun platformNotifyTripAlert(title: String, message: String)
 
+/** Persisted service-alert dedupe keys, oldest first. */
+expect fun platformLoadNotifiedAlertKeys(): List<String>
+
+/** Persist service-alert dedupe keys so restarts do not repeat notifications. */
+expect fun platformSaveNotifiedAlertKeys(keys: List<String>)
+
 /** True when a browser PWA install prompt is waiting; false on native. */
 expect fun platformInstallAvailable(): Boolean
 

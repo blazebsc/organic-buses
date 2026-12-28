@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 object TripAlertNotifier {
     private const val CHANNEL_ID = "trip_alerts"
     private const val REQUEST_CODE = 4201
+    private const val PREFS_NAME = "organic_buses"
+    private const val NOTIFIED_ALERTS_KEY = "notified_alert_keys"
     private var appContext: Context? = null
 
     fun init(context: Context) {
@@ -32,6 +34,22 @@ object TripAlertNotifier {
         channel.description = "Leave-now, departure and get-off alerts for your trips"
         channel.enableVibration(true)
         nm.createNotificationChannel(channel)
+    }
+
+    fun loadNotifiedAlertKeys(): List<String> {
+        val ctx = appContext ?: return emptyList()
+        val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(NOTIFIED_ALERTS_KEY, null)
+            ?: return emptyList()
+        return raw.split('\n').filter { it.isNotBlank() }
+    }
+
+    fun saveNotifiedAlertKeys(keys: List<String>) {
+        val ctx = appContext ?: return
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(NOTIFIED_ALERTS_KEY, keys.joinToString("\n"))
+            .apply()
     }
 
     fun notify(title: String, message: String) {

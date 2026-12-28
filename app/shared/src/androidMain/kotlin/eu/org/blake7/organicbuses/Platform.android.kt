@@ -12,6 +12,10 @@ actual fun platformPrepareTripAlerts() = Unit
 
 actual fun platformNotifyTripAlert(title: String, message: String) = TripAlertNotifier.notify(title, message)
 
+actual fun platformLoadNotifiedAlertKeys(): List<String> = TripAlertNotifier.loadNotifiedAlertKeys()
+
+actual fun platformSaveNotifiedAlertKeys(keys: List<String>) = TripAlertNotifier.saveNotifiedAlertKeys(keys)
+
 actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) =
     TripAlertNotifier.schedule(delaySeconds, title, message)
 

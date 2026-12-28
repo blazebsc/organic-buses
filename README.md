@@ -7,7 +7,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Live nearby departures with route colours, destination, stop name, walking distance and live flags
 - Swipe-down nearby sheet with active lines and an expandable inactive lines list
 - Dark map with route lines, all region stops coloured by route, and live bus markers showing seconds since last GPS ping
-- Pinned favourite routes and stops: star a route or stop to show a pinned strip on the home sheet; favourites persist across restarts on Android (`SharedPreferences`), web (`localStorage`) and iOS (`NSUserDefaults`). Active service alerts affecting a favourite route trigger a local notification (Android/browser where notifications are allowed)
+- Pinned favourite routes and stops: star a route or stop to show a pinned strip on the home sheet; favourites persist across restarts on Android (`SharedPreferences`), web (`localStorage`) and iOS (`NSUserDefaults`). Active service alerts affecting a favourite route trigger a local notification (Android, iOS via `UNUserNotificationCenter`, browser where notifications are allowed), with persisted deduplication across restarts
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
@@ -20,14 +20,16 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Service alerts banner with active-period filtering and cleaned alert text, plus a full alerts overlay (effect labels, full descriptions, affected route badges) and route-specific alerts in line details
 - Optional per-region free API key entry for keyed live feeds (stored on-device, passed through the Worker)
 - Trip planner with leave-now, +30 min, +1 hr and arrive-by time options (via Transitous), selectable start stop (near you or any stop search), plus step-by-step details: walking legs, board/alight stops, times, live trip flags and an Open route action
-- GO trip guidance: live countdown to leave/board/get off/arrive (clock time for trips over an hour out), current-leg highlighting, milestones, leave-now and get-off alert banner, plus local notifications on Android (browser notifications on web where allowed)
-- Departure reminders: schedule a local reminder 5 minutes before a planned trip departs from the journey details (AlarmManager notification on Android, browser Notification on web)
+- GO trip guidance: live countdown to leave/board/get off/arrive (clock time for trips over an hour out), current-leg highlighting, milestones, leave-now and get-off alert banner, plus local notifications on Android, iOS (`UNUserNotificationCenter`) and web where allowed
+- Departure reminders: schedule a local reminder 5 minutes before a planned trip departs from the journey details (AlarmManager notification on Android, `UNUserNotificationCenter` on iOS, browser Notification on web)
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT
 - Optional Cloudflare Worker proxy for keyed live feeds in Auckland, Wellington and Christchurch
 - Optional Organic Maps engine screen
 - Android, desktop and web (Kotlin/JS + MapLibre Compose); iOS target and Xcode host scaffold
+
+See [docs/TRANSIT_PARITY.md](docs/TRANSIT_PARITY.md) for the feature-by-feature comparison against Transit, tracked gaps and external blockers.
 
 ## Data sources
 

@@ -27,6 +27,21 @@ actual fun platformNotifyTripAlert(title: String, message: String) {
     }
 }
 
+actual fun platformLoadNotifiedAlertKeys(): List<String> = runCatching {
+    val store: dynamic = js("window.localStorage")
+    (store.getItem("ob_notified_alert_keys") as? String)
+        ?.split("\n")
+        ?.filter { it.isNotBlank() }
+        .orEmpty()
+}.getOrDefault(emptyList())
+
+actual fun platformSaveNotifiedAlertKeys(keys: List<String>) {
+    runCatching {
+        val store: dynamic = js("window.localStorage")
+        store.setItem("ob_notified_alert_keys", keys.joinToString("\n"))
+    }
+}
+
 actual fun platformInstallAvailable(): Boolean =
     runCatching {
         val prompt: dynamic = js("window.__obInstallPrompt")

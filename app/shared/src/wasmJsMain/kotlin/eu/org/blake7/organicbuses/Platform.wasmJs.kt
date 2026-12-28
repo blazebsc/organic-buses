@@ -10,6 +10,10 @@ actual fun platformPrepareTripAlerts() = Unit
 
 actual fun platformNotifyTripAlert(title: String, message: String) = Unit
 
+actual fun platformLoadNotifiedAlertKeys(): List<String> = emptyList()
+
+actual fun platformSaveNotifiedAlertKeys(keys: List<String>) = Unit
+
 actual fun platformInstallAvailable(): Boolean = false
 
 actual fun platformPromptInstall(): Boolean = false

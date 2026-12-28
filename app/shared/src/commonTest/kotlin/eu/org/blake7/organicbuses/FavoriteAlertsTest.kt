@@ -93,4 +93,29 @@ class FavoriteAlertsTest {
             ).isEmpty(),
         )
     }
+
+    @Test
+    fun persistedKeysSurviveRestartAndStayBounded() {
+        val alert = ServiceAlert(id = "a1", header = "Detour", routeIds = listOf("107"))
+        val first = favoriteAlertNotifications(
+            alerts = listOf(alert),
+            routes = routes,
+            favoriteRouteIds = setOf("route-107"),
+        ).single()
+        val persisted = mergeNotifiedAlertKeys(emptyList(), listOf(first.key))
+
+        // Fresh process loads the saved keys and must not notify the same alert again.
+        assertTrue(
+            favoriteAlertNotifications(
+                alerts = listOf(alert),
+                routes = routes,
+                favoriteRouteIds = setOf("route-107"),
+                alreadyNotified = persisted.toSet(),
+            ).isEmpty(),
+        )
+
+        val bounded = mergeNotifiedAlertKeys(listOf("old-1", "old-2"), listOf("new-1", "old-1"), maxEntries = 2)
+        assertEquals(listOf("new-1", "old-1"), bounded)
+        assertEquals(listOf("new-1", "old-1"), mergeNotifiedAlertKeys(listOf("new-1", "old-1"), emptyList(), maxEntries = 2))
+    }
 }

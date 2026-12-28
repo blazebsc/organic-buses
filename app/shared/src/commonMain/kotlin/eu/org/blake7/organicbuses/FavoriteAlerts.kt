@@ -64,3 +64,24 @@ internal fun favoriteAlertNotifications(
         )
     }
 }
+
+internal const val MAX_NOTIFIED_ALERT_KEYS = 200
+
+/** Adds newly delivered alert keys, keeps newest last, and bounds the persisted history. */
+internal fun mergeNotifiedAlertKeys(
+    existing: List<String>,
+    newKeys: List<String>,
+    maxEntries: Int = MAX_NOTIFIED_ALERT_KEYS,
+): List<String> {
+    val merged = LinkedHashSet<String>()
+    existing.filterTo(merged) { it.isNotBlank() }
+    for (key in newKeys) {
+        if (key.isBlank()) continue
+        merged.remove(key)
+        merged.add(key)
+    }
+    while (merged.size > maxEntries.coerceAtLeast(1)) {
+        merged.remove(merged.first())
+    }
+    return merged.toList()
+}

@@ -782,7 +782,9 @@ fun App(
             val now = epochSecondsNow()
             alerts.filter { a -> (a.start == 0L || a.start <= now) && (a.end == 0L || a.end >= now) }
         }
-        val notifiedFavoriteAlerts = remember { HashSet<String>() }
+        val notifiedFavoriteAlerts = remember {
+            LinkedHashSet<String>().apply { addAll(platformLoadNotifiedAlertKeys()) }
+        }
         LaunchedEffect(activeAlerts, favoriteRouteIds, routes) {
             if (favoriteRouteIds.isEmpty() || activeAlerts.isEmpty() || routes.isEmpty()) return@LaunchedEffect
             val notifications = favoriteAlertNotifications(
@@ -791,10 +793,17 @@ fun App(
                 favoriteRouteIds = favoriteRouteIds,
                 alreadyNotified = notifiedFavoriteAlerts,
             )
+            if (notifications.isEmpty()) return@LaunchedEffect
             for (notification in notifications) {
-                notifiedFavoriteAlerts += notification.key
                 platformNotifyTripAlert(notification.title, notification.message)
             }
+            val merged = mergeNotifiedAlertKeys(
+                existing = notifiedFavoriteAlerts.toList(),
+                newKeys = notifications.map { it.key },
+            )
+            notifiedFavoriteAlerts.clear()
+            notifiedFavoriteAlerts.addAll(merged)
+            platformSaveNotifiedAlertKeys(merged)
         }
 
         val liveAvailable = currentRegion.live ||

@@ -1,4 +1,22 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package eu.org.blake7.organicbuses
+
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSUUID
+import platform.Foundation.NSUserDefaults
+import platform.UserNotifications.UNAuthorizationOptionAlert
+import platform.UserNotifications.UNAuthorizationOptionBadge
+import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNAuthorizationStatusAuthorized
+import platform.UserNotifications.UNAuthorizationStatusEphemeral
+import platform.UserNotifications.UNAuthorizationStatusNotDetermined
+import platform.UserNotifications.UNAuthorizationStatusProvisional
+import platform.UserNotifications.UNMutableNotificationContent
+import platform.UserNotifications.UNNotificationRequest
+import platform.UserNotifications.UNNotificationSound
+import platform.UserNotifications.UNTimeIntervalNotificationTrigger
+import platform.UserNotifications.UNUserNotificationCenter
 
 class IosPlatform : Platform {
     override val name: String = "iOS"
@@ -6,9 +24,84 @@ class IosPlatform : Platform {
 
 actual fun getPlatform(): Platform = IosPlatform()
 
-actual fun platformPrepareTripAlerts() = Unit
+private const val NOTIFIED_ALERT_KEYS = "notified_alert_keys"
 
-actual fun platformNotifyTripAlert(title: String, message: String) = Unit
+private fun notificationCenter() = UNUserNotificationCenter.currentNotificationCenter()
+
+private fun whenNotificationAuthorized(action: () -> Unit) {
+    val center = notificationCenter()
+    center.getNotificationSettingsWithCompletionHandler { settings ->
+        when (settings?.authorizationStatus) {
+            UNAuthorizationStatusAuthorized,
+            UNAuthorizationStatusProvisional,
+            UNAuthorizationStatusEphemeral,
+            -> action()
+            UNAuthorizationStatusNotDetermined -> center.requestAuthorizationWithOptions(
+                UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
+            ) { granted, _ ->
+                if (granted) action()
+            }
+            else -> Unit
+        }
+    }
+}
+
+private fun scheduleLocalNotification(
+    identifier: String,
+    delaySeconds: Double,
+    title: String,
+    message: String,
+) {
+    whenNotificationAuthorized {
+        val content = UNMutableNotificationContent().apply {
+            setTitle(title)
+            setBody(message)
+            setSound(UNNotificationSound.defaultSound)
+        }
+        val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
+            delaySeconds.coerceAtLeast(1.0),
+            false,
+        )
+        val request = UNNotificationRequest.requestWithIdentifier(
+            identifier,
+            content,
+            trigger,
+        )
+        notificationCenter().addNotificationRequest(request) { _ -> }
+    }
+}
+
+actual fun platformPrepareTripAlerts() {
+    notificationCenter().getNotificationSettingsWithCompletionHandler { settings ->
+        if (settings?.authorizationStatus == UNAuthorizationStatusNotDetermined) {
+            notificationCenter().requestAuthorizationWithOptions(
+                UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
+            ) { _, _ -> }
+        }
+    }
+}
+
+actual fun platformNotifyTripAlert(title: String, message: String) {
+    scheduleLocalNotification(
+        "organic-buses-alert-${NSUUID().UUIDString}",
+        1.0,
+        title,
+        message,
+    )
+}
+
+actual fun platformLoadNotifiedAlertKeys(): List<String> =
+    NSUserDefaults.standardUserDefaults.stringForKey(NOTIFIED_ALERT_KEYS)
+        ?.split('\n')
+        ?.filter { it.isNotBlank() }
+        .orEmpty()
+
+actual fun platformSaveNotifiedAlertKeys(keys: List<String>) {
+    NSUserDefaults.standardUserDefaults.setObject(
+        keys.joinToString("\n"),
+        NOTIFIED_ALERT_KEYS,
+    )
+}
 
 actual fun platformInstallAvailable(): Boolean = false
 
@@ -25,4 +118,6 @@ actual fun platformUpdateUrlState(
     destinationId: String?,
 ) = Unit
 
-actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) = Unit
+actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) {
+    scheduleLocalNotification("organic-buses-reminder", delaySeconds.toDouble(), title, message)
+}

@@ -1,0 +1,44 @@
+# Transit parity matrix
+
+Comparison of Organic Buses against the Transit app (Transit App, Inc.) as of December 2026.
+Statuses describe this repository, not marketing claims. “Transit” reflects commonly available
+features of the Transit app; some capabilities vary by city, agency feed and region.
+
+## Matrix
+
+| Capability | Transit | Organic Buses | Status |
+| --- | --- | --- | --- |
+| Nearby departures with route colours, destinations, stop names and live markers | Yes | Yes, including walking distance and live countdowns | Done |
+| Real-time vehicle positions on a map | Yes | Yes, on a MapLibre dark map with seconds since last GPS ping | Done |
+| Worldwide region/operator coverage | Yes | 2,532 regions in 84 countries from Mobility Database + Organic Maps; 196 keyless live feeds | Done |
+| Trip planning (walk, transit, transfers) | Yes, multimodal | Yes, via Transitous; leave-now, +30 min, +1 hr, arrive-by, selectable origin | Done |
+| Turn-by-turn GO guidance | Yes | Live countdowns, current-leg highlighting, leave/board/get-off/arrive milestones | Done for transit legs; walking turn-by-turn not included |
+| Trip and departure notifications | Yes, including push | Local notifications for GO, departure reminders and leave/get-off alerts on Android, web and iOS (`UNUserNotificationCenter`); iOS foreground banners | Done while the app is running/scheduled; no remote APNs push |
+| Service alerts | Yes | Active-period filtering, alerts overlay, affected route badges, route-specific alerts | Done |
+| Disruption alerts for favourites | Yes | Favourite-route alert matching with persisted per-alert deduplication (`NSUserDefaults`/`SharedPreferences`/`localStorage`) and local notifications | Done while the app polls alerts; favourite-stop alerts not yet matched |
+| Fare information | Yes | GTFS fare attributes/rules shown on route panels (price, currency, payment timing, transfers) | Done |
+| Fare purchase / stored payment | Yes in supported cities, through agency payment providers | Not implemented | Blocked: needs agency payment APIs, credentials and agreements |
+| Bike share | Yes (plus scooters in some cities) | Keyless CityBikes stations, free bikes/docks, map markers and home-sheet section | Done for bikes; scooters/ride-hail not integrated |
+| Crowding / occupancy | Yes | Crowdsourced Seats / Standing / Packed reports stored in Worker KV (45-minute window) | Done (crowdsourced); agency occupancy feeds not ingested |
+| Offline maps and schedules | Partial | Native MapLibre offline packs on Android/desktop/iOS; PWA shell, map and feed caches on web; cached world catalog | Done for maps/timetables; trip planning still needs network |
+| Accounts and cross-device sync | Optional account sync | No accounts, no tracking; favourites/preferences stored on-device | Intentional privacy trade-off; no cross-device sync |
+| Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Not implemented | Gap |
+| Live trip sharing / share ETA with friends | Yes | Not implemented | Gap |
+| Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=` links | Web done; native app-link handling not implemented |
+| Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
+| Languages and accessibility | Multiple languages; platform accessibility | English UI; Compose semantics labels exist but no full accessibility audit/localisation | Gap |
+
+## External blockers
+
+- **Fare payment/purchase:** requires agency payment provider APIs, credentials and commercial
+  agreements. The app shows fare rules/prices and does not pretend to sell tickets.
+- **Real device iOS shipping:** simulator builds and verification use x86sim on Linux; App Store /
+  device distribution still needs macOS/Xcode signing and Apple developer credentials.
+
+## Next achievable gap
+
+**Favourite-stop disruption notifications.** Service alerts already carry `stopIds`, favourite
+stops persist as `stop:<id>`, and the matching/dedup pipeline from favourite routes can be extended
+without new infrastructure. After that, home-screen widgets or live-trip sharing are the next
+self-contained gaps; push notifications while the app is closed require a push backend and
+credentials.
