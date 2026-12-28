@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -79,6 +80,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -574,6 +576,10 @@ fun App(
 
         val routesById = remember(routes) { routes.associateBy { it.id } }
         val stopsById = remember(stops) { stops.associateBy { it.id } }
+        val favoriteRouteIds = remember(favorites) { routeFavoriteIds(favorites) }
+        val favoriteStopIds = remember(favorites) { stopFavoriteIds(favorites) }
+        val pinnedRoutes = remember(routes, favoriteRouteIds) { routes.filter { it.id in favoriteRouteIds } }
+        val pinnedStops = remember(stops, favoriteStopIds) { stops.filter { it.id in favoriteStopIds } }
         val tripsById = remember(trips) { trips.associateBy { it.id } }
         val rLat = currentRegion.centerLat
         val rLon = currentRegion.centerLon
@@ -1055,6 +1061,11 @@ fun App(
                 selectedStop != null -> StopDetailPanel(
                     stop = selectedStop,
                     departures = stopDeps,
+                    favorite = stopFavoriteKey(selectedStop.id) in favorites,
+                    onToggleFavorite = {
+                        favorites = toggleFavorite(favorites, stopFavoriteKey(selectedStop.id))
+                        onFavoritesChanged(favorites)
+                    },
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
                     onBack = { selectedStopId = null },
@@ -1081,7 +1092,7 @@ fun App(
                         onOpenAlerts = { showAlerts = true },
                         favorite = route.id in favorites,
                         onToggleFavorite = {
-                            favorites = if (route.id in favorites) favorites - route.id else favorites + route.id
+                            favorites = toggleFavorite(favorites, route.id)
                             onFavoritesChanged(favorites)
                         },
                         onDirection = { selectedDirectionIdx = it },
@@ -1144,13 +1155,20 @@ fun App(
                     collapsed = sheetCollapsed,
                     onCollapsedChange = { sheetCollapsed = it },
                     favorites = favorites,
+                    pinnedRoutes = pinnedRoutes,
+                    pinnedStops = pinnedStops,
+                    onOpenStop = { stop ->
+                        selectedStopId = stop.id
+                        selectedRouteId = null
+                        destinationStopId = null
+                    },
                     loading = loading,
                     error = error,
                     referenceLabel = referenceLabel,
                     nearbyDists = nearbyDists,
                     scheduledOnly = !liveAvailable,
                     onToggleFavorite = { id ->
-                        favorites = if (id in favorites) favorites - id else favorites + id
+                        favorites = toggleFavorite(favorites, id)
                         onFavoritesChanged(favorites)
                     },
                     onSelect = { dep ->
@@ -1659,6 +1677,9 @@ private fun HomePanel(
     onSaveApiKey: (String) -> Unit,
     stopsById: Map<String, Stop>,
     favorites: Set<String>,
+    pinnedRoutes: List<Route>,
+    pinnedStops: List<Stop>,
+    onOpenStop: (Stop) -> Unit,
     loading: Boolean,
     error: String?,
     referenceLabel: String,
@@ -1706,6 +1727,74 @@ private fun HomePanel(
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                     )
+                }
+            }
+            if (!loading && error == null && (pinnedRoutes.isNotEmpty() || pinnedStops.isNotEmpty())) {
+                Text(
+                    "Pinned",
+                    color = Muted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 16.dp, top = 6.dp),
+                )
+                LazyRow(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(pinnedRoutes, key = { "pin-route-${it.id}" }) { route ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF16212B),
+                            modifier = Modifier.clickable { onSelectRoute(route) },
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RouteBadge(route)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    route.longName.ifBlank { routeModeLabel(route.routeType) },
+                                    color = Color(0xFFD7DEE5),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 170.dp),
+                                )
+                            }
+                        }
+                    }
+                    items(pinnedStops, key = { "pin-stop-${it.id}" }) { stop ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF16212B),
+                            modifier = Modifier.clickable { onOpenStop(stop) },
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Place,
+                                    contentDescription = "Stop",
+                                    tint = Color(0xFF35C46B),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    stop.name,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 170.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
             if (!loading && error == null && !keyedLiveUrl.isNullOrBlank() && !hasApiKey) {
@@ -2111,6 +2200,8 @@ private fun RouteDetailPanel(
 private fun StopDetailPanel(
     stop: Stop,
     departures: List<DepartureOption>,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
     onRoute: (Route) -> Unit,
     collapsed: Boolean,
@@ -2128,6 +2219,13 @@ private fun StopDetailPanel(
                 Column(Modifier.weight(1f)) {
                     Text(stop.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     if (stop.code.isNotBlank()) Text("Stop ${stop.code}", color = Muted, fontSize = 12.sp)
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = if (favorite) "Remove pinned stop" else "Pin stop",
+                        tint = if (favorite) Color(0xFF35C46B) else Color(0x88FFFFFF),
+                    )
                 }
             }
             Rule()

@@ -7,6 +7,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Live nearby departures with route colours, destination, stop name, walking distance and live flags
 - Swipe-down nearby sheet with active lines and an expandable inactive lines list
 - Dark map with route lines, all region stops coloured by route, and live bus markers showing seconds since last GPS ping
+- Pinned favourite routes and stops: star a route or stop to show a pinned strip on the home sheet; favourites persist across restarts on Android (`SharedPreferences`), web (`localStorage`) and iOS (`NSUserDefaults`)
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Stop boards with live-adjusted times

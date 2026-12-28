@@ -21,10 +21,12 @@ The Xcode target links `-lc++` and `-lz`; MapLibre Compose also needs Metal, Cor
 CoreGraphics, CoreText, Foundation, ImageIO and QuartzCore (all auto-linked via Swift/UIKit imports,
 but add them under Other Linker Flags if the linker asks).
 
-## Not yet wired on iOS
+## Host wiring
 
-- Location permission is declared in `Info.plist`, but `MainViewController()` does not yet pass
-  `CLLocationManager` updates into `App(userLocation = ...)`.
-- Preferences (region, favourites, proxy settings, keyed API keys) are held in memory until
-  `NSUserDefaults` wiring is added in `iosMain`.
-- GTFS zip caching on iOS is in-memory (`core/src/iosMain/.../FeedCache.ios.kt`).
+- `ContentView.swift` owns a `CLLocationManager` (`LocationController`) and forwards updates to
+  `IosHostState.updateLocation(latitude:longitude:)`, which feeds the shared Compose `App`.
+- `IosHostState` in `app/shared/src/iosMain/.../MainViewController.kt` persists region, favourites
+  (routes and stops), proxy settings and keyed API keys in `NSUserDefaults`.
+- GTFS zip caching on iOS is still in-memory (`core/src/iosMain/.../FeedCache.ios.kt`); add
+  `NSFileManager` caching if cold-start feed reloads need to be avoided.
+- This wiring has not been compiled yet: iOS Kotlin/Native targets require macOS with Xcode.
