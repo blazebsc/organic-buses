@@ -12,7 +12,8 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
 - Crowdsourced crowding: "How busy is this route?" Seats / Standing / Packed reports stored in the Worker KV (45-minute window), with crowd labels on route details and nearby departures
-- Fare information from GTFS `fare_attributes.txt` / `fare_rules.txt`: price and currency, pay-on-board vs pay-before-boarding, transfer count/default and transfer validity shown on route details (payment processing itself is not integrated)
+- Fare information from GTFS `fare_attributes.txt` / `fare_rules.txt`: price and currency, pay-on-board vs pay-before-boarding, transfer count/default and transfer validity shown on route details
+- Native offline maps on Android/desktop/iOS: once a region loads, MapLibre `OfflineStorage` downloads its style, glyphs and tiles for the region bounds and zoom range, shows progress (`Saving map for offline use · N%`) and stores the pack (`Map saved offline · X MB`); the world region catalog is cached locally so offline relaunches restore the selected region
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
 - Worldwide region catalog generated from Mobility Database and Organic Maps (2,532 regions in 84 countries: 196 with keyless live vehicles, 100 with keyed live feeds and 160 with service alerts). The region picker browses by country, city and operator, with ranked global city/region/provider/country search. Static timetables, live feeds and alerts are loaded on demand.
@@ -119,3 +120,8 @@ The app works without it. The public Worker at `https://organicbuses.blake7.eu.o
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
+
+## External blockers
+
+- **Fare payment processing:** purchasing/paying fares requires agency payment provider APIs, credentials and agreements; the app currently shows GTFS fare rules/prices only.
+- **macOS-only iOS verification:** Kotlin iOS targets compile on Linux (`:app:shared:compileKotlinIosSimulatorArm64`), but framework linking (`linkDebugFrameworkIosSimulatorArm64`) is skipped without macOS/Xcode, and the Swift host (`app/iosApp/iosApp/ContentView.swift` with CoreLocation) still needs a real Xcode build/run to verify.

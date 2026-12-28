@@ -252,6 +252,12 @@ private fun formatDistance(m: Double): String =
     if (m < 1000) "${(((m / 10).roundToInt()) * 10).coerceAtLeast(10)} m"
     else "${((m / 100).roundToInt() / 10.0)} km"
 
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_048_576L -> "${((bytes * 10 / 1_048_576L) / 10.0)} MB"
+    bytes >= 1024L -> "${bytes / 1024L} KB"
+    else -> "$bytes B"
+}
+
 private fun walkMinutes(m: Double): Int = (m / 78.0).toInt().coerceAtLeast(1)
 
 @Composable
@@ -302,6 +308,7 @@ fun App(
         val gtfsLoader = remember { GtfsLoader() }
         val transitous = remember { TransitousApi() }
         val bikeShare = remember { BikeShareApi() }
+        val offlineMapCache = remember { OfflineMapCache() }
         val uiScope = rememberCoroutineScope()
         val deepLink = remember { platformReadDeepLink() }
         val linkedRegion = deepLink?.regionId?.takeIf { it.isNotBlank() }
@@ -324,6 +331,7 @@ fun App(
         var bikeStations by remember { mutableStateOf<List<BikeStation>>(emptyList()) }
         var crowdingByRoute by remember { mutableStateOf<Map<String, CrowdingSummary>>(emptyMap()) }
         var crowdingRefresh by remember { mutableStateOf(0) }
+        var offlineMapStatus by remember { mutableStateOf<OfflineMapStatus?>(null) }
         var proxyEnabled by remember { mutableStateOf(initialProxyEnabled) }
         var recenterKey by remember { mutableStateOf(0) }
         var sheetCollapsed by remember { mutableStateOf(false) }
@@ -408,7 +416,7 @@ fun App(
         LaunchedEffect(Unit) {
             val nz = NzRegions.load()
             regions = nz
-            val world = NzRegions.loadWorld()
+            val world = NzRegions.loadWorld(cacheDir = cacheDir)
             regions = nz + world
             worldCatalogLoaded = true
         }
@@ -430,6 +438,7 @@ fun App(
             val region = foundRegion ?: NzRegions.builtin.first()
             routes = emptyList()
             routeFares = emptyMap()
+            offlineMapStatus = null
             stops = emptyList()
             trips = emptyList()
             vehicles = emptyList()
@@ -980,6 +989,28 @@ fun App(
 
         val density = LocalDensity.current
         val bottomInset = with(density) { panelHeightPx.toDp() }
+
+        LaunchedEffect(regionId, regionBounds, regionFitZoom, styleUrl) {
+            val bounds = regionBounds ?: return@LaunchedEffect
+            offlineMapStatus = null
+            val maxZoom = minOf(14.0, maxOf(11.0, regionFitZoom + 1.0))
+            val minZoom = maxOf(7.0, maxZoom - 3.0)
+            offlineMapCache.prepareRegion(
+                regionId = regionId,
+                styleUrl = styleUrl,
+                bounds = OfflineMapBounds(
+                    south = bounds[0],
+                    north = bounds[1],
+                    west = bounds[2],
+                    east = bounds[3],
+                ),
+                pixelRatio = density.density,
+                minZoom = minZoom,
+                maxZoom = maxZoom,
+                onStatus = { offlineMapStatus = it },
+            )
+        }
+
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F14))) {
             MaplibreMap(
                 state = mapState,
@@ -1266,6 +1297,7 @@ fun App(
                     bikeNetworkName = bikeNetworkName,
                     nearbyBikes = nearbyBikes,
                     crowdingByRoute = crowdingByRoute,
+                    offlineMapStatus = offlineMapStatus,
                     loading = loading,
                     error = error,
                     referenceLabel = referenceLabel,
@@ -1787,6 +1819,7 @@ private fun HomePanel(
     bikeNetworkName: String?,
     nearbyBikes: List<NearbyBike>,
     crowdingByRoute: Map<String, CrowdingSummary>,
+    offlineMapStatus: OfflineMapStatus?,
     loading: Boolean,
     error: String?,
     referenceLabel: String,
@@ -1836,6 +1869,24 @@ private fun HomePanel(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                     )
                 }
+            }
+            if (!loading && error == null && offlineMapStatus?.available == true) {
+                val status = offlineMapStatus
+                Text(
+                    when {
+                        status.error != null -> "Offline map: ${status.error}"
+                        status.complete -> "Map saved offline · ${formatBytes(status.downloadedBytes)}"
+                        status.percent != null -> "Saving map for offline use · ${status.percent}%"
+                        else -> "Saving map for offline use…"
+                    },
+                    color = when {
+                        status.error != null -> Color(0xFFEF9A9A)
+                        status.complete -> Color(0xFF7FE3A5)
+                        else -> Muted
+                    },
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
             }
             if (!loading && error == null && (pinnedRoutes.isNotEmpty() || pinnedStops.isNotEmpty())) {
                 Text(

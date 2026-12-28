@@ -124,35 +124,42 @@ object NzRegions {
     }
 
     /** Worldwide region catalog generated from Mobility Database (static GTFS + keyless GTFS-RT). */
-    suspend fun loadWorld(client: HttpClient = HttpClient()): List<TransitRegion> {
+    suspend fun loadWorld(client: HttpClient = HttpClient(), cacheDir: String? = null): List<TransitRegion> {
+        val cacheKey = "world-catalog-json"
         return try {
             val text = client.get(WORLD_CATALOG_URL).bodyAsText()
-            val catalog = Json { ignoreUnknownKeys = true }.decodeFromString<WorldCatalog>(text)
-            catalog.regions.mapNotNull { r ->
-                if (r.id.isBlank() || r.source.isBlank()) return@mapNotNull null
-                val place = r.shortName.ifBlank { r.name }.ifBlank { r.provider.ifBlank { r.id } }
-                TransitRegion(
-                    id = r.id,
-                    name = r.name.ifBlank { place },
-                    shortName = place,
-                    source = r.source,
-                    live = !r.vp.isNullOrBlank(),
-                    centerLat = r.lat,
-                    centerLon = r.lon,
-                    liveVehicleUrl = r.vp?.takeIf { it.isNotBlank() },
-                    liveTripUrl = r.tu?.takeIf { it.isNotBlank() },
-                    liveAlertsUrl = r.sa?.takeIf { it.isNotBlank() },
-                    keyLiveVehicleUrl = r.keyVp?.takeIf { it.isNotBlank() },
-                    keyLiveTripUrl = r.keyTu?.takeIf { it.isNotBlank() },
-                    keyParam = r.keyParam?.takeIf { it.isNotBlank() },
-                    keyIn = r.keyIn?.takeIf { it.isNotBlank() },
-                    keyInfo = r.keyInfo?.takeIf { it.isNotBlank() },
-                    provider = r.provider,
-                    country = r.country,
-                )
-            }
+            if (cacheDir != null) writeFeedCache(cacheDir, cacheKey, text.encodeToByteArray())
+            parseWorldCatalog(text)
         } catch (t: Throwable) {
-            emptyList()
+            val cached = if (cacheDir != null) readFeedCache(cacheDir, cacheKey, Long.MAX_VALUE) else null
+            if (cached != null) parseWorldCatalog(cached.decodeToString()) else emptyList()
+        }
+    }
+
+    private fun parseWorldCatalog(text: String): List<TransitRegion> {
+        val catalog = Json { ignoreUnknownKeys = true }.decodeFromString<WorldCatalog>(text)
+        return catalog.regions.mapNotNull { r ->
+            if (r.id.isBlank() || r.source.isBlank()) return@mapNotNull null
+            val place = r.shortName.ifBlank { r.name }.ifBlank { r.provider.ifBlank { r.id } }
+            TransitRegion(
+                id = r.id,
+                name = r.name.ifBlank { place },
+                shortName = place,
+                source = r.source,
+                live = !r.vp.isNullOrBlank(),
+                centerLat = r.lat,
+                centerLon = r.lon,
+                liveVehicleUrl = r.vp?.takeIf { it.isNotBlank() },
+                liveTripUrl = r.tu?.takeIf { it.isNotBlank() },
+                liveAlertsUrl = r.sa?.takeIf { it.isNotBlank() },
+                keyLiveVehicleUrl = r.keyVp?.takeIf { it.isNotBlank() },
+                keyLiveTripUrl = r.keyTu?.takeIf { it.isNotBlank() },
+                keyParam = r.keyParam?.takeIf { it.isNotBlank() },
+                keyIn = r.keyIn?.takeIf { it.isNotBlank() },
+                keyInfo = r.keyInfo?.takeIf { it.isNotBlank() },
+                provider = r.provider,
+                country = r.country,
+            )
         }
     }
 
