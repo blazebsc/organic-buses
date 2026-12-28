@@ -55,6 +55,10 @@ object NzRegions {
         TransitRegion("newzealand-nelson", "Nelson", "Nelson", "https://data.trilliumtransit.com/gtfs/nsn-nz/nsn-nz.zip", true, -41.2706, 173.2840),
         TransitRegion(DUNEDIN_ID, "Dunedin", "Dunedin", OTAGO_SOURCE, true, -45.8788, 170.5028),
         TransitRegion(QUEENSTOWN_ID, "Queenstown", "Queenstown", OTAGO_SOURCE, true, -45.0312, 168.6626),
+        TransitRegion("newzealand-northland", "Whangārei · Northland", "Northland", "https://au-gtfs.remix.com/nrc-nz-public.zip", true, -35.7251, 174.3237),
+        TransitRegion("newzealand-gisborne", "Gisborne", "Gisborne", "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/gisborne.zip", true, -38.6623, 178.0176),
+        TransitRegion("newzealand-marlborough", "Marlborough", "Marlborough", "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/marlborough.zip", false, -41.5134, 173.9546),
+        TransitRegion("newzealand-southland", "Invercargill · Southland", "Southland", "https://raw.githubusercontent.com/blazebsc/organic-buses/main/feeds/invercargill.zip", true, -46.4132, 168.3538),
     )
 
     suspend fun load(client: HttpClient = HttpClient()): List<TransitRegion> {
@@ -110,6 +114,9 @@ fun publicLiveRegionKey(regionId: String): String? = when (regionId) {
     "newzealand-gobay" -> "hawkesbay"
     "newzealand-taranaki" -> "taranaki"
     "newzealand-nelson" -> "nelson"
+    "newzealand-northland" -> "northland"
+    "newzealand-gisborne" -> "gisborne"
+    "newzealand-southland" -> "southland"
     NzRegions.DUNEDIN_ID, NzRegions.QUEENSTOWN_ID -> "otago"
     else -> null
 }

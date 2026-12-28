@@ -10,8 +10,8 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list and next departures
 - Stop boards with live-adjusted times
 - Search stops and routes, and a trip planner with walking, direct and transfer trips
-- Eleven NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Hamilton/Waikato, Hawke's Bay, Manawatū-Whanganui, Nelson, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
-- Live buses in Auckland, Christchurch, Dunedin, Hamilton, Hawke's Bay, Manawatū-Whanganui, Nelson, Queenstown, Taranaki, Tauranga and Wellington
+- Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
+- Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington
 - Transitous planner for keyless realtime trip times where their feeds publish GTFS-RT
 - Optional Cloudflare Worker proxy for keyed live feeds in Auckland, Wellington and Christchurch
 - Optional Organic Maps engine screen
@@ -26,6 +26,9 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Bay of Plenty and Taranaki live data: public Baybus and Te Pahi GTFS-RT JSON endpoints
 - Dunedin and Queenstown (Otago) live data: Orbus Mattersoft realtime WebSocket
 - Hawke's Bay live data: Ride Guide realtime WebSocket
+- Northland, Gisborne and Invercargill live data: Ride Guide realtime WebSocket via the Worker
+- Gisborne, Marlborough and Invercargill static timetables: generated from the public Ride Guide schedule API by `tools/build_rideguide_gtfs.py` and committed under `feeds/`
+- Not covered yet: Timaru/South Canterbury (MyWay by Metro is on-demand only, no fixed routes or public GTFS) and the West Coast (no local public bus service or GTFS; only commercial coaches)
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
 

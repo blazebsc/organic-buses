@@ -35,7 +35,7 @@ const JSON_UPSTREAMS = {
 };
 
 // Ride Guide (Radiola) realtime WebSocket organisations: Waikato/BUSIT, Nelson eBus, Hawke's Bay goBay.
-const RIDEGUIDE_ORGS = { waikato: 103, nelson: 105, hawkesbay: 111 };
+const RIDEGUIDE_ORGS = { northland: 104, waikato: 103, nelson: 105, hawkesbay: 111, gisborne: 432, southland: 728 };
 const MATTERSOFT_OTAGO_WS = "https://orc.mattersoft.fi/timetable/websocket/all?map";
 
 function readVarint(bytes, pos) {

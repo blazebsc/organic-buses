@@ -2,6 +2,7 @@ package eu.org.blake7.organicbuses.core
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsBytes
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,7 @@ fun GtfsData.filterToOtagoNetwork(queenstown: Boolean): GtfsData {
 /** Downloads and parses a GTFS static zip entirely on the client, no server needed. */
 class GtfsLoader(private val client: HttpClient = HttpClient()) {
     suspend fun fetch(sourceUrl: String): ByteArray =
-        client.get(sourceUrl).bodyAsBytes()
+        client.get(sourceUrl) { header("User-Agent", "OrganicBuses/1.0 (GTFS)") }.bodyAsBytes()
 
     /** Download (or reuse a fresh cached zip) + parse on a background dispatcher. */
     suspend fun load(
