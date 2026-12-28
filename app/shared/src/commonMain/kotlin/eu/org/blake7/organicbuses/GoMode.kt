@@ -50,6 +50,7 @@ internal fun GoModeOverlay(
     onClose: () -> Unit,
     onShare: () -> Unit = {},
 ) {
+    val strings = LocalAppStrings.current
     val status = remember(session, nowEpoch) { goStatus(session, nowEpoch) }
     var alertMessage by remember(session) { mutableStateOf<String?>(null) }
     val notified = remember(session) { HashSet<String>() }
@@ -105,7 +106,7 @@ internal fun GoModeOverlay(
                     color = GoPanelBg,
                 ) {
                     Text(
-                        "Share",
+                        strings.share,
                         color = Color(0xFF7FD4FF),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -119,7 +120,7 @@ internal fun GoModeOverlay(
                     color = GoPanelBg,
                 ) {
                     Text(
-                        "End trip",
+                        strings.endTrip,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,

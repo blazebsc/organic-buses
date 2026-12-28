@@ -58,3 +58,5 @@ actual fun platformShareTrip(title: String, text: String, url: String): Boolean 
     ctx.startActivity(chooser)
     true
 }.getOrDefault(false)
+
+actual fun platformLanguageTag(): String? = java.util.Locale.getDefault().toLanguageTag()

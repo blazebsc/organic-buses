@@ -51,3 +51,6 @@ expect fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: 
 
 /** Publish a compact home-screen widget snapshot; no-op on platforms without widgets. */
 expect fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>)
+
+/** Current device language tag (e.g. en-NZ, es-ES), if available. */
+expect fun platformLanguageTag(): String?

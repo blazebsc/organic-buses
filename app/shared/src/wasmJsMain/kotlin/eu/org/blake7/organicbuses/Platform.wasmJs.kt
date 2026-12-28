@@ -33,3 +33,5 @@ actual fun platformShareTrip(title: String, text: String, url: String): Boolean 
 actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: String) = Unit
 
 actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) = Unit
+
+actual fun platformLanguageTag(): String? = null

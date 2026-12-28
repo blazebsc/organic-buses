@@ -13,6 +13,7 @@ internal fun buildWidgetSnapshot(
     referenceLabel: String,
     rows: List<DepartureOption>,
     favoriteRouteIds: Set<String>,
+    strings: AppStrings = EnglishStrings,
     maxLines: Int = 3,
 ): WidgetSnapshot {
     val sorted = rows.sortedWith(compareBy({ it.etaSecs }, { it.route.shortName.lowercase() }))
@@ -20,28 +21,28 @@ internal fun buildWidgetSnapshot(
     val selected = (if (pinned.isNotEmpty()) pinned else sorted).take(maxLines.coerceAtLeast(1))
     val title = if (regionName.isNotBlank()) "Organic Buses · $regionName" else "Organic Buses"
     val subtitle = when {
-        pinned.isNotEmpty() -> "Pinned departures"
-        referenceLabel.isNotBlank() -> "Nearby · $referenceLabel"
-        else -> "Nearby departures"
+        pinned.isNotEmpty() -> strings.pinnedDepartures
+        referenceLabel.isNotBlank() -> "${strings.nearbyLabel} · $referenceLabel"
+        else -> strings.nearbyDepartures
     }
     val lines = if (selected.isEmpty()) {
-        listOf("No upcoming departures")
+        listOf(strings.noUpcomingDepartures)
     } else {
-        selected.map { formatWidgetDeparture(it) }
+        selected.map { formatWidgetDeparture(it, strings) }
     }
     return WidgetSnapshot(title = title, subtitle = subtitle, lines = lines)
 }
 
-private fun formatWidgetDeparture(departure: DepartureOption): String {
+private fun formatWidgetDeparture(departure: DepartureOption, strings: AppStrings): String {
     val route = departure.route.shortName.ifBlank {
         departure.route.longName.ifBlank { departure.route.id }
     }
     val toward = departure.headsign.trim()
-    val eta = if (departure.minsUntil <= 0) "now" else "${departure.minsUntil} min"
+    val eta = if (departure.minsUntil <= 0) strings.nowLabel else "${departure.minsUntil} ${strings.minLabel}"
     return buildString {
         append(route)
         if (toward.isNotBlank()) append(" → ").append(toward)
         append(" · ").append(eta)
-        if (departure.live) append(" · live")
+        if (departure.live) append(" · ").append(strings.liveLabel)
     }
 }

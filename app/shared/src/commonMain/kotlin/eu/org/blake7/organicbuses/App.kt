@@ -63,6 +63,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -84,6 +85,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -307,6 +310,8 @@ fun App(
             onSurface = Color.White,
         ),
     ) {
+        CompositionLocalProvider(LocalAppStrings provides remember { appStringsFor(platformLanguageTag()) }) {
+        val strings = LocalAppStrings.current
         val horizons = remember { HorizonsApi() }
         val gtfsLoader = remember { GtfsLoader() }
         val transitous = remember { TransitousApi() }
@@ -751,6 +756,7 @@ fun App(
                 referenceLabel = referenceLabel,
                 rows = nearbyRows,
                 favoriteRouteIds = favoriteRouteIds,
+                strings = strings,
             )
         }
         LaunchedEffect(widgetSnapshot, loading) {
@@ -1191,7 +1197,7 @@ fun App(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
                         IconButton(onClick = { dark = !dark }) {
-                            Icon(Icons.Filled.Layers, contentDescription = "Map style", tint = Color.White)
+                            Icon(Icons.Filled.Layers, contentDescription = LocalAppStrings.current.mapStyle, tint = Color.White)
                         }
                     }
                     if (webInstallAvailable) {
@@ -1235,7 +1241,7 @@ fun App(
                     }
                 }
                 MapControlButton(onClick = { recenterKey++ }) {
-                    Icon(Icons.Filled.MyLocation, contentDescription = "Recenter map", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.MyLocation, contentDescription = LocalAppStrings.current.recenterMap, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -1475,6 +1481,7 @@ fun App(
                 )
             }
         }
+        }
     }
 }
 
@@ -1609,7 +1616,7 @@ private fun RegionPickerOverlay(
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text("Use my location", color = Color.White, fontWeight = FontWeight.Bold)
                         Text(
-                            if (hasLocation) "Nearby stops and map follow your position"
+                            if (hasLocation) LocalAppStrings.current.nearbyStopsFollow
                             else "Location unavailable, using city centre",
                             color = Color(0xFF7A8A99),
                             fontSize = 12.sp,
@@ -1827,6 +1834,7 @@ private fun BottomPanel(
     onCollapsedChange: (Boolean) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     val dragOffset = remember { mutableStateOf(0f) }
     val settleJob = remember { mutableStateOf<Job?>(null) }
@@ -1894,7 +1902,12 @@ private fun BottomPanel(
             }
             Box(
                 Modifier.fillMaxWidth().then(sheetDrag)
-                    .clickable { onCollapsedChange(!collapsed) }
+                    .clickable(
+                        onClickLabel = if (collapsed) strings.showNearbyLines else strings.hidePanelForMap,
+                    ) { onCollapsedChange(!collapsed) }
+                    .semantics {
+                        contentDescription = if (collapsed) strings.showNearbyLines else strings.hidePanelForMap
+                    }
                     .padding(top = 8.dp, bottom = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1902,7 +1915,7 @@ private fun BottomPanel(
                     Box(Modifier.width(44.dp).height(5.dp).background(Color(0x73FFFFFF), RoundedCornerShape(3.dp)))
                     if (collapsed) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Swipe up for nearby lines", color = Muted, fontSize = 12.sp)
+                        Text(strings.showNearbyLines, color = Muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -1963,7 +1976,7 @@ private fun HomePanel(
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(12.dp))
-                    Text("Where to?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(LocalAppStrings.current.whereTo, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Icon(Icons.Filled.Star, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
                 }
             }
@@ -2003,7 +2016,7 @@ private fun HomePanel(
             }
             if (!loading && error == null && (pinnedRoutes.isNotEmpty() || pinnedStops.isNotEmpty())) {
                 Text(
-                    "Pinned",
+                    LocalAppStrings.current.pinned,
                     color = Muted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -2050,7 +2063,7 @@ private fun HomePanel(
                             ) {
                                 Icon(
                                     Icons.Filled.Place,
-                                    contentDescription = "Stop",
+                                    contentDescription = LocalAppStrings.current.stop,
                                     tint = Color(0xFF35C46B),
                                     modifier = Modifier.size(15.dp),
                                 )
@@ -2372,7 +2385,7 @@ private fun NearbyRow(
             IconButton(onClick = onToggleFavorite, modifier = Modifier.size(28.dp)) {
                 Icon(
                     if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "Favourite",
+                    contentDescription = LocalAppStrings.current.favourite,
                     tint = if (favorite) bright else Color(0x66FFFFFF),
                     modifier = Modifier.size(20.dp),
                 )
@@ -2461,7 +2474,7 @@ private fun RouteDetailPanel(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = "Favourite",
+                        contentDescription = LocalAppStrings.current.favourite,
                         tint = if (favorite) brightColor(route.color) else Color(0x88FFFFFF),
                     )
                 }
@@ -2935,7 +2948,7 @@ private fun JourneyPanel(
                     color = AppGreen,
                 ) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                        Text("Start trip · Go", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Text(LocalAppStrings.current.startTripGo, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     }
                 }
                 Surface(
@@ -3170,7 +3183,7 @@ private fun SearchOverlay(
                     modifier = Modifier.weight(1f).focusRequester(focusRequester),
                     placeholder = {
                         Text(
-                            if (pickingOrigin) "Search start stop" else "Where to?",
+                            if (pickingOrigin) LocalAppStrings.current.searchStartStop else LocalAppStrings.current.whereTo,
                             color = Color(0xFF8FA0AE),
                         )
                     },

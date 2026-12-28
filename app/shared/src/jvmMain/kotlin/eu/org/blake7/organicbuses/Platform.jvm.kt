@@ -58,3 +58,5 @@ actual fun platformScheduleTripAlert(delaySeconds: Int, title: String, message: 
 }
 
 actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: List<String>) = Unit
+
+actual fun platformLanguageTag(): String? = java.util.Locale.getDefault().toLanguageTag()

@@ -83,4 +83,18 @@ class WidgetSnapshotTest {
         assertEquals("Nearby departures", snapshot.subtitle)
         assertEquals(listOf("No upcoming departures"), snapshot.lines)
     }
+
+    @Test
+    fun localisesWidgetSnapshotStrings() {
+        val rows = listOf(departure("r107", "107", "Terrace End", 30, 0, live = true))
+        val snapshot = buildWidgetSnapshot(
+            regionName = "Manawatū-Whanganui",
+            referenceLabel = "Centro",
+            rows = rows,
+            favoriteRouteIds = setOf("r107"),
+            strings = appStringsFor("es-NZ"),
+        )
+        assertEquals("Salidas fijadas", snapshot.subtitle)
+        assertEquals(listOf("107 → Terrace End · ahora · en vivo"), snapshot.lines)
+    }
 }

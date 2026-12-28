@@ -152,3 +152,5 @@ actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: 
     defaults.synchronize()
     NSNotificationCenter.defaultCenter.postNotificationName(WIDGET_RELOAD_NOTIFICATION, null)
 }
+
+actual fun platformLanguageTag(): String? = (NSUserDefaults.standardUserDefaults.objectForKey("AppleLanguages") as? List<*>)?.firstOrNull() as? String

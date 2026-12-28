@@ -26,7 +26,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
 | Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android App Links for `https://buses.blake7.eu.org` verified on emulator plus `organicbuses://`; iOS handles `organicbuses://` | Partial: Android/web links and custom schemes done; iOS universal links / AASA need Apple Team ID |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
-| Languages and accessibility | Multiple languages; platform accessibility | English UI; Compose semantics labels exist but no full accessibility audit/localisation | Gap |
+| Languages and accessibility | Multiple languages; platform accessibility | English + Spanish strings for home/sheet/map chrome, GO controls and widget snapshots; localised accessibility labels for the sheet, widget cards and map controls | Partial: localisation framework and core chrome done; full app string migration still needs translation coverage |
 
 ## External blockers
 
