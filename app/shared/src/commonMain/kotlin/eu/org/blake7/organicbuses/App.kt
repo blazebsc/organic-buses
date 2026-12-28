@@ -1,10 +1,9 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package eu.org.blake7.organicbuses
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,6 +79,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -1058,7 +1058,7 @@ fun App(
         }
 
         val density = LocalDensity.current
-        val bottomInset = with(density) { panelHeightPx.toDp() }
+        val bottomInset = if (sheetCollapsed) 0.dp else with(density) { panelHeightPx.toDp() }
 
         LaunchedEffect(regionId, regionBounds, regionFitZoom, styleUrl) {
             val bounds = regionBounds ?: return@LaunchedEffect
@@ -1838,6 +1838,9 @@ private fun BottomPanel(
     val scope = rememberCoroutineScope()
     val dragOffset = remember { mutableStateOf(0f) }
     val settleJob = remember { mutableStateOf<Job?>(null) }
+    val sheetHeightPx = remember { mutableStateOf(0f) }
+    val headerHeightPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val maxOffset = (sheetHeightPx.value - headerHeightPx).coerceAtLeast(0f)
     val settle = { target: Float ->
         settleJob.value?.cancel()
         val start = dragOffset.value
@@ -1845,32 +1848,26 @@ private fun BottomPanel(
             animate(
                 initialValue = start,
                 targetValue = target,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
             ) { value, _ -> dragOffset.value = value }
         }
         Unit
     }
+    LaunchedEffect(collapsed, sheetHeightPx.value) {
+        settle(if (collapsed) (sheetHeightPx.value - headerHeightPx).coerceAtLeast(0f) else 0f)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth()
-            .then(if (collapsed) Modifier else Modifier.heightIn(max = maxHeight.dp))
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-            .offset { IntOffset(0, dragOffset.value.roundToInt()) },
+            .heightIn(max = maxHeight.dp)
+            .onSizeChanged { sheetHeightPx.value = it.height.toFloat() }
+            .graphicsLayer { translationY = dragOffset.value },
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         color = PanelBg,
         shadowElevation = 8.dp,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-            val sheetDrag = Modifier.pointerInput(collapsed) {
+            val sheetDrag = Modifier.pointerInput(collapsed, maxOffset) {
                 val threshold = 56.dp.toPx()
-                val maxDrag = 220.dp.toPx()
                 var dragTotal = 0f
                 detectVerticalDragGestures(
                     onDragStart = {
@@ -1881,46 +1878,46 @@ private fun BottomPanel(
                         change.consume()
                         dragTotal += dragAmount
                         val delta = if (!collapsed) dragAmount.coerceAtLeast(0f) else dragAmount.coerceAtMost(0f)
-                        dragOffset.value = if (!collapsed) {
-                            (dragOffset.value + delta).coerceIn(0f, maxDrag)
-                        } else {
-                            (dragOffset.value + delta).coerceIn(-maxDrag, 0f)
-                        }
+                        dragOffset.value = (dragOffset.value + delta).coerceIn(0f, maxOffset)
                     },
                     onDragEnd = {
-                        val collapse = !collapsed &&
-                            (dragTotal > threshold || dragOffset.value > threshold)
-                        val expand = collapsed &&
-                            (dragTotal < -threshold || dragOffset.value < -threshold)
-                        if (collapse || expand) onCollapsedChange(!collapsed)
-                        settle(0f)
+                        if (!collapsed) {
+                            if (dragOffset.value > maxOffset * 0.35f || dragTotal > threshold) {
+                                onCollapsedChange(true)
+                                settle(maxOffset)
+                            } else {
+                                settle(0f)
+                            }
+                        } else {
+                            if (dragOffset.value < maxOffset * 0.65f || dragTotal < -threshold) {
+                                onCollapsedChange(false)
+                                settle(0f)
+                            } else {
+                                settle(maxOffset)
+                            }
+                        }
                     },
-                    onDragCancel = { settle(0f) },
+                    onDragCancel = { settle(if (collapsed) maxOffset else 0f) },
                 )
             }
             Box(
                 Modifier.fillMaxWidth().then(sheetDrag)
                     .clickable { onCollapsedChange(!collapsed) }
-                    .padding(top = 12.dp, bottom = 8.dp),
+                    .padding(top = 8.dp, bottom = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.width(44.dp).height(5.dp).background(Color(0x73FFFFFF), RoundedCornerShape(3.dp)))
-            }
-            if (collapsed) {
-                Box(
-                    Modifier.fillMaxWidth().then(sheetDrag)
-                        .clickable { onCollapsedChange(false) }
-                        .padding(top = 4.dp, bottom = 18.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Swipe up for nearby lines", color = Muted, fontSize = 12.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(44.dp).height(5.dp).background(Color(0x73FFFFFF), RoundedCornerShape(3.dp)))
+                    if (collapsed) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Swipe up for nearby lines", color = Muted, fontSize = 12.sp)
+                    }
                 }
-            } else {
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
-                    content = content,
-                )
             }
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
+                content = content,
+            )
         }
     }
 }
