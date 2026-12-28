@@ -12,6 +12,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":app:shared"))
+    implementation(libs.androidx.core.ktx)
 
     implementation("app.organicmaps.sdk:sdk:0.0.0-sdk-check")
     implementation("app.organicmaps.sdk:maps-world:0.0.0-sdk-check")

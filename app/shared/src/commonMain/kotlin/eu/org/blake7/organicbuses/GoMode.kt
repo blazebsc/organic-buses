@@ -1,0 +1,365 @@
+package eu.org.blake7.organicbuses
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val GoPanelBg = Color(0xFF10161D)
+private val GoHeroBg = Color(0xFF13241B)
+
+@Composable
+internal fun GoModeOverlay(
+    session: GoSession,
+    destinationName: String,
+    nowEpoch: Long,
+    onClose: () -> Unit,
+) {
+    val status = remember(session, nowEpoch) { goStatus(session, nowEpoch) }
+    var alertMessage by remember(session) { mutableStateOf<String?>(null) }
+    val notified = remember(session) { HashSet<String>() }
+
+    LaunchedEffect(session, nowEpoch) {
+        val s = status
+        when {
+            s.phase == GoPhase.RIDE && s.secondsUntil in 0..120 &&
+                notified.add("getoff-${s.legIndex}") -> {
+                val stop = s.currentLeg?.toName.orEmpty().ifBlank { destinationName }
+                val msg = "Get ready to get off at $stop"
+                alertMessage = msg
+                platformNotifyTripAlert("Get off soon", msg)
+            }
+            s.phase == GoPhase.WAIT && s.legIndex == 0 && s.secondsUntil in 0..60 &&
+                notified.add("leave") -> {
+                alertMessage = s.detail
+                platformNotifyTripAlert("Time to leave", s.detail)
+            }
+            s.phase == GoPhase.WALK && s.legIndex == s.windows.lastIndex && s.secondsUntil in 0..90 &&
+                notified.add("arrive") -> {
+                val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
+                val msg = "You are arriving at $name"
+                alertMessage = msg
+                platformNotifyTripAlert("Almost there", msg)
+            }
+            s.phase == GoPhase.ARRIVED && notified.add("done") -> {
+                val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
+                alertMessage = "You have arrived at $name"
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0F14)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("GO", color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    Text(
+                        if (destinationName.isNotBlank()) "To $destinationName" else "Trip guidance",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        maxLines = 1,
+                    )
+                }
+                Surface(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onClose() },
+                    shape = RoundedCornerShape(12.dp),
+                    color = GoPanelBg,
+                ) {
+                    Text(
+                        "End trip",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+            }
+
+            Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GoHeroBg)
+                        .padding(16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when (status.phase) {
+                                    GoPhase.WAIT -> if (status.legIndex == 0) "NEXT UP" else "TRANSFER"
+                                    GoPhase.WALK -> "WALKING"
+                                    GoPhase.RIDE -> "ON BOARD"
+                                    GoPhase.ARRIVED -> "DONE"
+                                },
+                                color = Color(0xFF7FE3A5),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                            )
+                            Text(
+                                status.title,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.sp,
+                            )
+                        }
+                        if (status.phase == GoPhase.ARRIVED) {
+                            Text("Done", color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        } else {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    status.minutesUntil.toString(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 34.sp,
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    "min",
+                                    color = Muted,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.size(6.dp))
+                    Text(status.detail, color = Color(0xFFD7DEE5), fontSize = 14.sp)
+                    Spacer(Modifier.size(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GoChip("Arrive ${session.trip.arriveHm.ifBlank { "--:--" }}")
+                        Spacer(Modifier.width(6.dp))
+                        GoChip("${session.trip.durationMin} min")
+                        if (session.trip.live) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Filled.Sensors,
+                                contentDescription = null,
+                                tint = Color(0xFF35C46B),
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text("Live", color = Color(0xFF35C46B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                alertMessage?.let { msg ->
+                    Spacer(Modifier.size(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF3A2A12)).padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = Color(0xFFFFC107),
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(msg, color = Color(0xFFFFE0B2), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+
+                Spacer(Modifier.size(16.dp))
+                Text(
+                    "Your trip",
+                    color = Muted,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Spacer(Modifier.size(6.dp))
+                status.windows.forEachIndexed { index, window ->
+                    val leg = window.leg
+                    val done = index < status.legsDone
+                    val active = !done && index == status.legIndex && status.phase != GoPhase.ARRIVED
+                    GoLegRow(leg = leg, index = index, done = done, active = active)
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text(
+                    "Keep this screen open for live countdowns. Get-off alerts also appear as notifications where allowed.",
+                    color = Color(0xFF7A8A99),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoChip(text: String) {
+    Text(
+        text,
+        color = Color(0xFFCFE8D9),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF20352A))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
+    val isWalk = leg.mode == "WALK"
+    val bg = when {
+        active -> Color(0xFF16241D)
+        done -> Color(0xFF0E141A)
+        else -> Color(0xFF111820)
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).padding(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier.size(28.dp).background(
+                when {
+                    done -> Color(0xFF1B8A4B)
+                    active -> Color(0xFF35C46B)
+                    else -> Color(0xFF24303B)
+                },
+                CircleShape,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (done) "✓" else "${index + 1}",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            if (isWalk) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.DirectionsWalk,
+                        contentDescription = null,
+                        tint = if (done) Muted else Color.White,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Walk ${leg.durationMin} min",
+                        color = if (done) Muted else Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    if (leg.startHm.isNotBlank() || leg.endHm.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${leg.startHm} → ${leg.endHm}",
+                            color = Muted,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                Text(
+                    "${leg.fromName.ifBlank { "Start" }} → ${leg.toName.ifBlank { "Stop" }}",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            } else {
+                val bgColor = brightColor(leg.colorHex)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(6.dp)).background(bgColor)
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            leg.routeShortName.ifBlank { "Bus" },
+                            color = readableText(bgColor),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (leg.headsign.isNotBlank()) "toward ${leg.headsign}" else "to ${leg.toName}",
+                        color = if (done) Muted else Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                    )
+                }
+                Text(
+                    "${leg.startHm} → ${leg.endHm} · ${leg.durationMin} min",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(
+                    "Board at ${leg.fromName.ifBlank { "stop" }} · get off at ${leg.toName.ifBlank { "your stop" }}",
+                    color = Color(0xFFD7DEE5),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (leg.realTime) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 3.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Sensors,
+                            contentDescription = null,
+                            tint = Color(0xFF35C46B),
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text("Live trip", color = Color(0xFF35C46B), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        if (active) {
+            Text(
+                "NOW",
+                color = Color(0xFF35C46B),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+            )
+        }
+    }
+}

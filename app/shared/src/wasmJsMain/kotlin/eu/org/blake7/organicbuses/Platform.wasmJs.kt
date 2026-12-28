@@ -5,3 +5,7 @@ class WasmPlatform: Platform {
 }
 
 actual fun getPlatform(): Platform = WasmPlatform()
+
+actual fun platformPrepareTripAlerts() = Unit
+
+actual fun platformNotifyTripAlert(title: String, message: String) = Unit

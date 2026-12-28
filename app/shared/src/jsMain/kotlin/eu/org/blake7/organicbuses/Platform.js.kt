@@ -12,3 +12,17 @@ class JsPlatform: Platform {
 }
 
 actual fun getPlatform(): Platform = JsPlatform()
+
+actual fun platformPrepareTripAlerts() {
+    runCatching {
+        val request: dynamic = js("(function() { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); })")
+        request()
+    }
+}
+
+actual fun platformNotifyTripAlert(title: String, message: String) {
+    runCatching {
+        val make: dynamic = js("(function(t, m) { if (window.Notification && Notification.permission === 'granted') return new Notification(t, { body: m }); })")
+        make(title, message)
+    }
+}

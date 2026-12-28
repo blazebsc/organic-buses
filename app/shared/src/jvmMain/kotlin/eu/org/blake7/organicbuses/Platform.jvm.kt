@@ -5,3 +5,10 @@ class JVMPlatform: Platform {
 }
 
 actual fun getPlatform(): Platform = JVMPlatform()
+
+actual fun platformPrepareTripAlerts() = Unit
+
+actual fun platformNotifyTripAlert(title: String, message: String) {
+    println("TRIP ALERT: $title — $message")
+    runCatching { java.awt.Toolkit.getDefaultToolkit().beep() }
+}

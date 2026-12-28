@@ -147,13 +147,13 @@ private val LightStyleUrl = "https://tiles.openfreemap.org/styles/liberty"
 private val FallbackLocation = LatLon(-40.3554, 175.6113)
 private val PanelBg = Color(0xF210141A)
 private val AppGreen = Color(0xFF1B8A4B)
-private val Muted = Color(0xFFAAB4BE)
+internal val Muted = Color(0xFFAAB4BE)
 private val DividerColor = Color(0xFF1D2630)
 private const val NEARBY_ROUTE_RADIUS = 2600.0
 
 private fun parseColor(hex: String): Color = Color(hex.removePrefix("#").toLong(16) or 0xFF000000L)
 
-private fun brightColor(hex: String): Color {
+internal fun brightColor(hex: String): Color {
     val c = parseColor(hex)
     fun f(x: Float) = (x + (1f - x) * 0.45f).coerceIn(0f, 1f)
     return Color(f(c.red), f(c.green), f(c.blue), 1f)
@@ -164,7 +164,7 @@ private fun hexOf(c: Color): String {
     return "#" + h(c.red) + h(c.green) + h(c.blue)
 }
 
-private fun readableText(bg: Color): Color {
+internal fun readableText(bg: Color): Color {
     val lum = 0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue
     return if (lum > 0.62f) Color(0xFF0B0F14) else Color.White
 }
@@ -304,6 +304,7 @@ fun App(
         var nowSecs by remember { mutableStateOf(nowSecondsOfDay()) }
         var dark by remember { mutableStateOf(true) }
         var favorites by remember { mutableStateOf(initialFavorites) }
+        var activeGoSession by remember { mutableStateOf<GoSession?>(null) }
         val shapeCache = remember { mutableStateMapOf<String, Shape>() }
 
         var selectedRouteId by remember { mutableStateOf<String?>(null) }
@@ -328,10 +329,11 @@ fun App(
         val regionTimeZone = remember(regionTimezone) { zoneOf(regionTimezone) }
 
         BackHandler(
-            enabled = searchOpen || regionPickerOpen || selectedStopId != null ||
+            enabled = activeGoSession != null || searchOpen || regionPickerOpen || selectedStopId != null ||
                 destinationStopId != null || selectedRouteId != null,
         ) {
             when {
+                activeGoSession != null -> activeGoSession = null
                 searchOpen -> searchOpen = false
                 regionPickerOpen -> regionPickerOpen = false
                 selectedStopId != null -> selectedStopId = null
@@ -372,6 +374,7 @@ fun App(
             selectedRouteId = null
             selectedStopId = null
             destinationStopId = null
+            activeGoSession = null
             selectedDirectionIdx = 0
             loading = true
             error = null
@@ -983,6 +986,12 @@ fun App(
                     onCollapsedChange = { sheetCollapsed = it },
                     loading = trLoading,
                     onBack = { destinationStopId = null },
+                    onStart = { j ->
+                        val nowEpoch = epochSecondsNow()
+                        val nowDay = nowSecondsOfDay(regionTimeZone)
+                        platformPrepareTripAlerts()
+                        activeGoSession = startGoSession(j, nowEpoch, nowDay)
+                    },
                     onOpen = { j ->
                         val match = j.localRouteId?.let { routesById[it] } ?: run {
                             val rs = j.legs.firstOrNull { it.mode != "WALK" }?.routeShortName
@@ -1086,6 +1095,17 @@ fun App(
                             onRegionChanged(r.id)
                         }
                     },
+                )
+            }
+
+            activeGoSession?.let { session ->
+                val nowEpoch = remember(nowSecs, session) { epochSecondsNow() }
+                GoModeOverlay(
+                    session = session,
+                    destinationName = destinationStop?.name
+                        ?: session.trip.legs.lastOrNull()?.toName.orEmpty(),
+                    nowEpoch = nowEpoch,
+                    onClose = { activeGoSession = null },
                 )
             }
         }
@@ -1964,29 +1984,6 @@ private fun StopDetailPanel(
     }
 }
 
-private data class UiLeg(
-    val mode: String,
-    val routeShortName: String,
-    val headsign: String,
-    val colorHex: String,
-    val textColorHex: String,
-    val fromName: String,
-    val toName: String,
-    val startHm: String,
-    val endHm: String,
-    val durationMin: Int,
-    val realTime: Boolean,
-)
-
-private data class UiJourney(
-    val startHm: String,
-    val arriveHm: String,
-    val durationMin: Int,
-    val live: Boolean,
-    val legs: List<UiLeg>,
-    val localRouteId: String? = null,
-)
-
 private fun localToUi(j: Journey, routesById: Map<String, Route>, stopsById: Map<String, Stop>): UiJourney {
     val legs = j.legs.map { leg ->
         val r = routesById[leg.routeId]
@@ -2063,6 +2060,7 @@ private fun JourneyPanel(
     journeys: List<UiJourney>,
     loading: Boolean,
     onBack: () -> Unit,
+    onStart: (UiJourney) -> Unit,
     onOpen: (UiJourney) -> Unit,
     collapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
@@ -2189,9 +2187,19 @@ private fun JourneyPanel(
                     }
                     if (idx < detail.legs.lastIndex) Rule()
                 }
+                Surface(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+                        .clickable { onStart(detail) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = AppGreen,
+                ) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                        Text("Start trip · Go", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                }
                 if (detail.legs.any { it.mode != "WALK" }) {
                     Surface(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()
                             .clickable { onOpen(detail) },
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF16212B),

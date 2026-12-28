@@ -5,3 +5,7 @@ class IosPlatform : Platform {
 }
 
 actual fun getPlatform(): Platform = IosPlatform()
+
+actual fun platformPrepareTripAlerts() = Unit
+
+actual fun platformNotifyTripAlert(title: String, message: String) = Unit
