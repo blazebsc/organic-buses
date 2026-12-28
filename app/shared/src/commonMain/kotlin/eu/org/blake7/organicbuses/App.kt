@@ -2,6 +2,9 @@
 package eu.org.blake7.organicbuses
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,6 +132,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -1831,30 +1835,67 @@ private fun BottomPanel(
     onCollapsedChange: (Boolean) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    val dragOffset = remember { mutableStateOf(0f) }
+    val settleJob = remember { mutableStateOf<Job?>(null) }
+    val settle = { target: Float ->
+        settleJob.value?.cancel()
+        val start = dragOffset.value
+        settleJob.value = scope.launch {
+            animate(
+                initialValue = start,
+                targetValue = target,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) { value, _ -> dragOffset.value = value }
+        }
+        Unit
+    }
     Surface(
         modifier = Modifier.fillMaxWidth()
             .then(if (collapsed) Modifier else Modifier.heightIn(max = maxHeight.dp))
-            .animateContentSize(),
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+            .offset { IntOffset(0, dragOffset.value.roundToInt()) },
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         color = PanelBg,
         shadowElevation = 8.dp,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             val sheetDrag = Modifier.pointerInput(collapsed) {
+                val threshold = 56.dp.toPx()
+                val maxDrag = 220.dp.toPx()
                 var dragTotal = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { dragTotal = 0f },
+                    onDragStart = {
+                        settleJob.value?.cancel()
+                        dragTotal = 0f
+                    },
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
                         dragTotal += dragAmount
-                        if (!collapsed && dragTotal > 60f) {
-                            onCollapsedChange(true)
-                            dragTotal = 0f
-                        } else if (collapsed && dragTotal < -60f) {
-                            onCollapsedChange(false)
-                            dragTotal = 0f
+                        val delta = if (!collapsed) dragAmount.coerceAtLeast(0f) else dragAmount.coerceAtMost(0f)
+                        dragOffset.value = if (!collapsed) {
+                            (dragOffset.value + delta).coerceIn(0f, maxDrag)
+                        } else {
+                            (dragOffset.value + delta).coerceIn(-maxDrag, 0f)
                         }
                     },
+                    onDragEnd = {
+                        val collapse = !collapsed &&
+                            (dragTotal > threshold || dragOffset.value > threshold)
+                        val expand = collapsed &&
+                            (dragTotal < -threshold || dragOffset.value < -threshold)
+                        if (collapse || expand) onCollapsedChange(!collapsed)
+                        settle(0f)
+                    },
+                    onDragCancel = { settle(0f) },
                 )
             }
             Box(
