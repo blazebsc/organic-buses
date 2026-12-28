@@ -85,8 +85,11 @@ def main():
             max_lat = float(bbox["maximum_latitude"])
             min_lon = float(bbox["minimum_longitude"])
             max_lon = float(bbox["maximum_longitude"])
+            lat = round((min_lat + max_lat) / 2, 5)
+            lon = round((min_lon + max_lon) / 2, 5)
         except (KeyError, TypeError, ValueError):
-            continue
+            lat = None
+            lon = None
         urls = d.get("urls") or {}
         direct = urls.get("direct_download")
         latest = urls.get("latest")
@@ -107,8 +110,8 @@ def main():
         raw.append({
             "sid": sid, "cc": cc, "country": country, "place": place,
             "provider": provider, "source": source,
-            "lat": round((min_lat + max_lat) / 2, 5),
-            "lon": round((min_lon + max_lon) / 2, 5),
+            "lat": lat,
+            "lon": lon,
             "vp": rt[sid]["vp"][0] if rt[sid]["vp"] else None,
             "tu": rt[sid]["tu"][0] if rt[sid]["tu"] else None,
         })
@@ -127,10 +130,11 @@ def main():
             "provider": r["provider"],
             "country": r["country"],
             "cc": r["cc"],
-            "lat": r["lat"],
-            "lon": r["lon"],
             "source": r["source"],
         }
+        if r["lat"] is not None:
+            item["lat"] = r["lat"]
+            item["lon"] = r["lon"]
         if r["vp"]:
             item["vp"] = r["vp"]
         if r["tu"]:
