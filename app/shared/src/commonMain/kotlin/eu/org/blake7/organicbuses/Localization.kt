@@ -160,6 +160,11 @@ internal data class AppStrings(
     fun mapSavedOffline(size: String): String = if (isSpanish) "Mapa guardado sin conexión · $size" else "Map saved offline · $size"
     fun savingOfflineProgress(percent: Int): String =
         if (isSpanish) "Guardando mapa sin conexión · $percent%" else "Saving map for offline use · $percent%"
+    fun goDoneWord(): String = if (isSpanish) "Listo" else "Done"
+    fun goDeparts(): String = if (isSpanish) "sale" else "departs"
+    fun goNowUpper(): String = if (isSpanish) "AHORA" else "NOW"
+    fun goStartWord(): String = if (isSpanish) "Inicio" else "Start"
+    fun goToPlace(name: String): String = if (isSpanish) "a $name" else "to $name"
 }
 
 internal val EnglishStrings = AppStrings(

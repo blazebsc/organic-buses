@@ -175,7 +175,7 @@ internal fun GoModeOverlay(
                             )
                         }
                         if (status.phase == GoPhase.ARRIVED) {
-                            Text("Done", color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                            Text(strings.goDoneWord(), color = Color(0xFF35C46B), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                         } else {
                             val clock = status.currentLeg?.startHm.orEmpty()
                             if (status.phase == GoPhase.WAIT && status.minutesUntil > 60 && clock.isNotBlank()) {
@@ -187,7 +187,7 @@ internal fun GoModeOverlay(
                                         fontSize = 28.sp,
                                     )
                                     Text(
-                                        "departs",
+                                        strings.goDeparts(),
                                         color = Muted,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
@@ -203,7 +203,7 @@ internal fun GoModeOverlay(
                                     )
                                     Spacer(Modifier.width(3.dp))
                                     Text(
-                                        "min",
+                                        strings.minLabel,
                                         color = Muted,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
@@ -219,7 +219,7 @@ internal fun GoModeOverlay(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GoChip(strings.arriveAt(session.trip.arriveHm.ifBlank { "--:--" }))
                         Spacer(Modifier.width(6.dp))
-                        GoChip("${session.trip.durationMin} min")
+                        GoChip("${session.trip.durationMin} ${strings.minLabel}")
                         if (session.trip.live) {
                             Spacer(Modifier.width(6.dp))
                             Icon(
@@ -348,7 +348,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                     }
                 }
                 Text(
-                    "${leg.fromName.ifBlank { "Start" }} → ${leg.toName.ifBlank { "Stop" }}",
+                    "${leg.fromName.ifBlank { LocalAppStrings.current.goStartWord() }} → ${leg.toName.ifBlank { LocalAppStrings.current.goStopWord().replaceFirstChar { it.uppercase() } }}",
                     color = Muted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp),
@@ -361,7 +361,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                             .padding(horizontal = 7.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            leg.routeShortName.ifBlank { "Bus" },
+                            leg.routeShortName.ifBlank { LocalAppStrings.current.goBusWord().replaceFirstChar { it.uppercase() } },
                             color = readableText(bgColor),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.sp,
@@ -369,20 +369,20 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (leg.headsign.isNotBlank()) LocalAppStrings.current.toward(leg.headsign) else "to ${leg.toName}",
+                        if (leg.headsign.isNotBlank()) LocalAppStrings.current.toward(leg.headsign) else LocalAppStrings.current.goToPlace(leg.toName),
                         color = if (done) Muted else Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                     )
                 }
                 Text(
-                    "${leg.startHm} → ${leg.endHm} · ${leg.durationMin} min",
+                    "${leg.startHm} → ${leg.endHm} · ${leg.durationMin} ${LocalAppStrings.current.minLabel}",
                     color = Muted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    LocalAppStrings.current.boardGetOff(leg.fromName.ifBlank { "stop" }, leg.toName.ifBlank { "your stop" }),
+                    LocalAppStrings.current.boardGetOff(leg.fromName.ifBlank { LocalAppStrings.current.goStopWord() }, leg.toName.ifBlank { LocalAppStrings.current.goYourStop() }),
                     color = Color(0xFFD7DEE5),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp),
@@ -406,7 +406,7 @@ private fun GoLegRow(leg: UiLeg, index: Int, done: Boolean, active: Boolean) {
         }
         if (active) {
             Text(
-                "NOW",
+                LocalAppStrings.current.goNowUpper(),
                 color = Color(0xFF35C46B),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 10.sp,
