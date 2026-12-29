@@ -24,10 +24,10 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Android app widget and iOS WidgetKit widget (small/medium) read the shared pinned/nearby snapshot; iOS GO Live Activity shows current leg and countdown; Wear OS companion app receives the phone snapshot over the Wear Data Layer API | Partial: Android + iOS widgets, iOS GO Live Activity and Wear OS companion done; watchOS intentionally not implemented |
 | Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
 | Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android App Links for `https://buses.blake7.eu.org` verified on emulator plus `organicbuses://`; iOS handles `organicbuses://` | Partial: Android/web links and custom schemes done; iOS universal links / AASA need Apple Team ID |
-| Walking turn-by-turn navigation | Yes | GO shows walking legs, times and stop names, but no turn-by-turn map guidance | Partial / gap |
-| Scooters and ride-hail | Yes in some cities | Keyless bike share only; no scooter or ride-hail providers | Gap |
-| Cross-device account sync | Optional account sync | No accounts; favourites/settings stay on-device | Intentional gap |
-| Official crowding / occupancy feeds | Yes, where agencies publish them | Crowdsourced reports only | Partial |
+| Walking turn-by-turn navigation | Yes | GO shows walking legs, times and stop names, but no turn-by-turn map guidance | Out of scope for now |
+| Scooters and ride-hail | Yes in some cities | Keyless bike share only; no scooter or ride-hail providers | Out of scope for now |
+| Cross-device account sync | Optional account sync | No accounts; favourites/settings stay on-device | Out of scope / intentional no-account design |
+| Official crowding / occupancy feeds | Yes, where agencies publish them | Crowdsourced reports only | Out of scope for now |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
 | Languages and accessibility | Multiple languages; platform accessibility | English + Spanish strings for the entire visible UI (home/sheet/map, search, region picker, journey/route/stop, GO, alerts, crowds/fares, share, diagnostics, widgets); localised accessibility labels for sheet, search fields, clear buttons, map controls, widget cards and favourite state | Done for app-owned UI and controls; upstream network/feed error text shown as received |
 
@@ -38,8 +38,8 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
   the user's own signing tool/account.
 - **Background push / UnifiedPush (out of scope):** local notifications cover open/polling paths;
   Android offers optional 15-minute background alert polling and ntfy-topic polling. Full
-  UnifiedPush distributor registration (Sunup/ntfy) and iOS APNs push are out of scope without a
-  UnifiedPush connector/backend and Apple Developer Program credentials.
+  UnifiedPush distributor registration (Sunup/ntfy) and iOS APNs push are explicitly out of scope
+  without a UnifiedPush connector/backend and Apple Developer Program credentials.
 - **iOS universal links / AASA (not planned without Apple Developer Program):** `organicbuses://`
   links and Android App Links are implemented; Apple universal links need an Apple Team ID in
   `apple-app-site-association` plus Associated Domains entitlement, so they are out of scope for the
@@ -55,5 +55,5 @@ universal links/AASA are intentionally out of scope.
 
 ## Verification notes
 
-- Android alert delivery settings UI, 15-minute background polling (JobScheduler) and ntfy-topic polling compile and are UI reachable; end-to-end alert notification delivery was prepared with a local mock server + forced job (`cmd jobscheduler run`) but not executed because the connected phone disconnected before the run. Reconnect a device to complete runtime verification.
+- Android alert delivery settings UI, 15-minute background polling (JobScheduler) and ntfy-topic polling compile and are UI reachable; end-to-end notification delivery is still awaiting a connected test device (the phone disconnected before the forced-job `cmd jobscheduler run` test).
 - Unsigned IPA is built and inspected on Linux; stock-device installation still requires sideload signing.
