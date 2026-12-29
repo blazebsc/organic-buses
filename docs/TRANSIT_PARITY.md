@@ -32,7 +32,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 - **iOS distribution:** no App Store release planned; sideloaders/jailbroken users get an unsigned
   `.ipa` built with `scripts/build-ipa.sh`. Signing and installing on a stock device still require
   the user's own signing tool/account.
-- **Background push notifications:** local notifications already cover open-app/polling paths.
+- **Background push notifications / UnifiedPush:** Android has optional 15-minute background alert polling and ntfy-topic polling; full UnifiedPush distributor registration (Sunup/ntfy) is not implemented (needs a UnifiedPush connector and provider backend). Local notifications already cover open-app/polling paths.
   Closed-app push needs OS push credentials (Apple APNs key/certificate from the Apple Developer
   Program for iOS; Firebase/FCM service account for Android), a token registry and a backend/Worker
   that monitors GTFS-RT and sends pushes. Sideloaded/jailbroken IPAs cannot rely on APNs without a
