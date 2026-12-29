@@ -30,15 +30,23 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 
 ## External blockers
 
-- **Fare payment/purchase:** requires agency payment provider APIs, credentials and commercial
-  agreements. The app shows fare rules/prices and does not pretend to sell tickets.
+- **Fare payment/purchase:** the app reads and displays GTFS fare prices/rules, but buying a ticket
+  requires the transport agency's payment APIs/SDK, merchant account, API keys/contracts and
+  ticket-fulfilment/webhook integration (e.g. Bee Card/AT HOP-style systems or a payment provider).
+  Those credentials and agreements are not public; without them the app can only show fares or
+  link out to the agency's own payment page.
 - **iOS distribution:** no App Store release planned; sideloaders/jailbroken users get an unsigned
   `.ipa` built with `scripts/build-ipa.sh`. Signing and installing on a stock device still require
   the user's own signing tool/account.
-- **Background push notifications:** closed-app disruption/alerts push needs APNs/FCM credentials
-  and a backend sender; local notifications are implemented for the open-app/polling paths.
-- **iOS universal links / AASA:** requires an Apple Developer Team ID and `apple-app-site-association`
-  hosting; Android App Links and `organicbuses://` custom-scheme deep links are implemented.
+- **Background push notifications:** local notifications already cover open-app/polling paths.
+  Closed-app push needs OS push credentials (Apple APNs key/certificate from the Apple Developer
+  Program for iOS; Firebase/FCM service account for Android), a token registry and a backend/Worker
+  that monitors GTFS-RT and sends pushes. Sideloaded/jailbroken IPAs cannot rely on APNs without a
+  signed Apple entitlement; Android could add credential-free background polling later.
+- **iOS universal links / AASA (not planned without Apple Developer Program):** `organicbuses://`
+  links and Android App Links are implemented; Apple universal links need an Apple Team ID in
+  `apple-app-site-association` plus Associated Domains entitlement, so they are out of scope for the
+  sideload-only iOS distribution.
 
 ## Next achievable gap
 
