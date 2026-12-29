@@ -9,3 +9,6 @@ id = "5c019e4203da4366b2f18cf762efcdab"
 
 [triggers]
 crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true

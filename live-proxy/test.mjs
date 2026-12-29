@@ -344,4 +344,14 @@ try {
 } finally {
   globalThis.fetch = savedGoneFetch;
 }
+
+// Manual dispatch endpoint is gated by PUSH_ADMIN_TOKEN.
+const dispatchDenied = await worker.fetch(new Request("https://x/push/dispatch", { method: "POST" }), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(dispatchDenied.status, 404);
+const dispatchAllowed = await worker.fetch(new Request("https://x/push/dispatch", {
+  method: "POST",
+  headers: { "X-Push-Token": "test-token" },
+}), { CROWD_KV: fakeKv, PUSH_ADMIN_TOKEN: "test-token" }, {});
+assert.strictEqual(dispatchAllowed.status, 200);
+assert.deepStrictEqual(await dispatchAllowed.json(), { subscriptions: 0, sent: 0, removed: 0 });
 console.log("live-proxy tests OK");

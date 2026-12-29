@@ -31,6 +31,6 @@ Crowdsourced crowding: `POST /crowding/report` with JSON `{"routeId":"...","leve
 
 Static/JSON feed proxy: `GET /feed?url=<encoded https url>` streams an upstream feed with CORS headers. Only hosts allowlisted in `src/feed-hosts.js` (generated from the world catalog plus Horizons, Organic Maps and Transitous) are allowed. Used by the web app to bypass missing CORS headers on GTFS hosts.
 
-Endpoints: `GET /` health and configured flags, `GET /vehicles?region=...` with regions `auckland`, `wellington`, `canterbury`, `bayofplenty`, `taranaki`, `waikato`, `nelson`, `hawkesbay`, `otago`, `northland`, `gisborne`, `southland`, `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app), `GET /gtfsrt`, `GET /alerts`, `GET /feed`, `POST /push/register`, and `POST /push/unregister`. CORS preflight (`OPTIONS`) is supported for keyed requests.
+Endpoints: `GET /` health and configured flags, `GET /vehicles?region=...` with regions `auckland`, `wellington`, `canterbury`, `bayofplenty`, `taranaki`, `waikato`, `nelson`, `hawkesbay`, `otago`, `northland`, `gisborne`, `southland`, `GET /static/canterbury.zip` (keyed Metro static feed proxied for the app), `GET /gtfsrt`, `GET /alerts`, `GET /feed`, `POST /push/register`, `POST /push/unregister`, and `POST /push/dispatch`. CORS preflight (`OPTIONS`) is supported for keyed requests.
 
 Test: `node test.mjs`

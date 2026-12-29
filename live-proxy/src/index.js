@@ -1077,7 +1077,6 @@ export async function dispatchPushAlerts(env = {}, options = {}) {
     }
     if (!alerts) continue;
     const seen = new Set(sub.seen || []);
-    let changed = false;
     let gone = false;
     for (const alert of alerts) {
       const routeMatch = (alert.routeIds || []).some((r) => routes.has(r));
@@ -1103,7 +1102,6 @@ export async function dispatchPushAlerts(env = {}, options = {}) {
       }
       if (result && result.ok) {
         seen.add(id);
-        changed = true;
         sent++;
       }
     }
@@ -1112,10 +1110,9 @@ export async function dispatchPushAlerts(env = {}, options = {}) {
       removed++;
       continue;
     }
-    if (changed) {
-      sub.seen = [...seen].slice(-100);
-      await kv.put(key, JSON.stringify(sub));
-    }
+    sub.seen = [...seen].slice(-100);
+    sub.lastCheckedAt = nowSec;
+    await kv.put(key, JSON.stringify(sub));
   }
   return { subscriptions, sent, removed };
 }
@@ -1226,6 +1223,17 @@ export default {
       }
       return json({ routes });
     }
+    if (url.pathname === "/push/dispatch") {
+      if (request.method !== "POST") return json({ error: "POST required" }, 405);
+      if (!env.PUSH_ADMIN_TOKEN || request.headers.get("X-Push-Token") !== env.PUSH_ADMIN_TOKEN) {
+        return json({ error: "not found" }, 404);
+      }
+      try {
+        return json(await dispatchPushAlerts(env));
+      } catch (e) {
+        return json({ error: String(e) }, 500);
+      }
+    }
     if (url.pathname === "/push/register") {
       if (request.method !== "POST") return json({ error: "POST required" }, 405);
       if (!env.CROWD_KV) return json({ error: "push storage not configured" }, 503);
@@ -1328,6 +1336,10 @@ export default {
     return json({ error: "not found" }, 404);
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(dispatchPushAlerts(env).catch(() => {}));
+    ctx.waitUntil(
+      dispatchPushAlerts(env)
+        .then((result) => console.log("push dispatch", JSON.stringify(result)))
+        .catch((err) => console.error("push dispatch failed", err)),
+    );
   },
 };
