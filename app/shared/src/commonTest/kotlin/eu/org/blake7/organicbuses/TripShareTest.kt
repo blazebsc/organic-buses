@@ -78,5 +78,9 @@ class TripShareTest {
     fun shareSummaryListsDestinationTimesAndTransitRoutes() {
         val summary = tripShareSummary(journey, "Terrace End")
         assertEquals("To Terrace End · 08:15–08:47 · 32 min · 107", summary)
+        assertEquals(
+            "A Terrace End · 08:15–08:47 · 32 min · 107",
+            tripShareSummary(journey, "Terrace End", appStringsFor("es")),
+        )
     }
 }
