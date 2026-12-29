@@ -144,14 +144,18 @@ internal fun buildTripShareUrl(
     return SHARE_BASE_URL + "?" + params.joinToString("&")
 }
 
-internal fun tripShareSummary(journey: UiJourney, destinationName: String): String {
+internal fun tripShareSummary(
+    journey: UiJourney,
+    destinationName: String,
+    strings: AppStrings = EnglishStrings,
+): String {
     val routes = journey.legs
         .filter { it.mode != "WALK" }
         .joinToString(" → ") { leg -> leg.routeShortName.ifBlank { leg.headsign } }
     return listOf(
-        if (destinationName.isNotBlank()) "To $destinationName" else "",
+        if (destinationName.isNotBlank()) strings.toDestination(destinationName) else "",
         "${journey.startHm}–${journey.arriveHm}",
-        "${journey.durationMin} min",
+        "${journey.durationMin} ${strings.minLabel}",
         routes,
     ).filter { it.isNotBlank() }.joinToString(" · ")
 }

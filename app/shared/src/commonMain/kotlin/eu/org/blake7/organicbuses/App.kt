@@ -707,7 +707,7 @@ fun App(
                 journey = journey,
             )
             val title = strings.tripTitle(destinationName)
-            platformShareTrip(title, tripShareSummary(journey, destinationName), url)
+            platformShareTrip(title, tripShareSummary(journey, destinationName, strings), url)
         }
 
         val watchedStopIds: Set<String> = remember(nearby, selectedRoute?.id, selectedDirection?.id, selectedStopId, destinationStopId) {
@@ -840,6 +840,7 @@ fun App(
                 alreadyNotified = notifiedFavoriteAlerts,
                 stops = stops,
                 favoriteStopIds = favoriteStopIds,
+                strings = strings,
             )
             if (notifications.isEmpty()) return@LaunchedEffect
             for (notification in notifications) {

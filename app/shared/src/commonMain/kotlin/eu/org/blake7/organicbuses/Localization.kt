@@ -187,6 +187,14 @@ internal data class AppStrings(
     fun tripDepartsAt(hm: String): String =
         if (isSpanish) "Tu viaje sale a las $hm. Abre Organic Buses para iniciar GO." else "Your trip departs at $hm. Open Organic Buses to start GO."
     fun viewAllAlerts(count: Int): String = if (isSpanish) "Ver las $count alertas" else "View all $count alerts"
+    fun serviceAlertRoute(label: String): String = if (isSpanish) "Alerta de servicio: Ruta $label" else "Service alert: Route $label"
+    fun serviceAlertRoutes(labels: String): String = if (isSpanish) "Alerta de servicio: Rutas $labels" else "Service alert: Routes $labels"
+    fun serviceAlertStop(label: String): String = if (isSpanish) "Alerta de servicio: Parada $label" else "Service alert: Stop $label"
+    fun serviceAlertStops(labels: String): String = if (isSpanish) "Alerta de servicio: Paradas $labels" else "Service alert: Stops $labels"
+    fun favouriteRouteAlertFallback(): String =
+        if (isSpanish) "Una alerta de servicio afecta a tu ruta favorita." else "A service alert affects your favourite route."
+    fun favouriteStopAlertFallback(): String =
+        if (isSpanish) "Una alerta de servicio afecta a tu parada favorita." else "A service alert affects your favourite stop."
     fun modeLabel(label: String): String {
         if (!isSpanish) return label
         return when (label) {

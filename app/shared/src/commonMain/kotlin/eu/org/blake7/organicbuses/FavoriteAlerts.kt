@@ -42,6 +42,7 @@ internal fun favoriteAlertNotifications(
     alreadyNotified: Set<String> = emptySet(),
     stops: List<Stop> = emptyList(),
     favoriteStopIds: Set<String> = emptySet(),
+    strings: AppStrings = EnglishStrings,
 ): List<FavoriteAlertNotification> {
     if (alerts.isEmpty()) return emptyList()
     if (favoriteRouteIds.isEmpty() && favoriteStopIds.isEmpty()) return emptyList()
@@ -67,13 +68,13 @@ internal fun favoriteAlertNotifications(
             matchedRoutes.isNotEmpty() -> {
                 val labels = matchedRoutes.map { it.shortName.ifBlank { it.id } }.distinct()
                 if (labels.size == 1) {
-                    "Service alert: Route ${labels[0]}"
+                    strings.serviceAlertRoute(labels[0])
                 } else {
-                    "Service alert: Routes ${labels.joinToString(", ")}"
+                    strings.serviceAlertRoutes(labels.joinToString(", "))
                 }
             }
-            matchedStops.size == 1 -> "Service alert: Stop ${stopLabel(matchedStops[0])}"
-            else -> "Service alert: Stops ${matchedStops.map(::stopLabel).distinct().joinToString(", ")}"
+            matchedStops.size == 1 -> strings.serviceAlertStop(stopLabel(matchedStops[0]))
+            else -> strings.serviceAlertStops(matchedStops.map(::stopLabel).distinct().joinToString(", "))
         }
         val message = listOf(alert.header, alert.description)
             .map { it.trim() }
@@ -82,9 +83,9 @@ internal fun favoriteAlertNotifications(
             .joinToString(" — ")
             .ifBlank {
                 if (matchedRoutes.isNotEmpty()) {
-                    "A service alert affects your favourite route."
+                    strings.favouriteRouteAlertFallback()
                 } else {
-                    "A service alert affects your favourite stop."
+                    strings.favouriteStopAlertFallback()
                 }
             }
         FavoriteAlertNotification(

@@ -133,6 +133,16 @@ class FavoriteAlertsTest {
         assertTrue(notifications[0].routeIds.isEmpty())
         assertEquals("Service alert: Stop 1002", notifications[1].title)
         assertEquals(setOf("stop-122"), notifications[1].stopIds)
+
+        val spanish = favoriteAlertNotifications(
+            alerts = alerts,
+            routes = emptyList(),
+            favoriteRouteIds = emptySet(),
+            stops = stops,
+            favoriteStopIds = setOf("stop-107"),
+            strings = appStringsFor("es"),
+        )
+        assertEquals("Alerta de servicio: Parada Main Street", spanish.single().title)
     }
 
     @Test

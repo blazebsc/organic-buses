@@ -35,6 +35,8 @@ class LocalizationTest {
         assertEquals("Recordarme 5 min antes · sale 08:15", SpanishStrings.remindBefore("08:15"))
         assertEquals("Viaje en Organic Buses a Cairns", SpanishStrings.tripTitle("Cairns"))
         assertEquals("Organic Buses trip", EnglishStrings.tripTitle(""))
+        assertEquals("Alerta de servicio: Ruta 107", SpanishStrings.serviceAlertRoute("107"))
+        assertEquals("Una alerta de servicio afecta a tu parada favorita.", SpanishStrings.favouriteStopAlertFallback())
     }
 
     @Test
