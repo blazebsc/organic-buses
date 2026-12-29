@@ -15,7 +15,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Turn-by-turn GO guidance | Yes | Live countdowns, current-leg highlighting, leave/board/get-off/arrive milestones | Done for transit legs; walking turn-by-turn not included |
 | Trip and departure notifications | Yes, including push | Local notifications for GO, departure reminders and leave/get-off alerts on Android, web and iOS (`UNUserNotificationCenter`); iOS foreground banners | Done while the app is running/scheduled; no remote APNs push |
 | Service alerts | Yes | Active-period filtering, alerts overlay, affected route badges, route-specific alerts | Done |
-| Disruption alerts for favourites | Yes | Favourite-route and favourite-stop alert matching with persisted per-alert deduplication and local notifications; Android offers 15-minute background alert polling, ntfy-topic polling and UnifiedPush distributor registration (Sunup/ntfy) in Alert settings | Done on-device; Android background/ntfy options available; iOS APNs push not planned |
+| Disruption alerts for favourites | Yes | Favourite-route and favourite-stop alert matching with persisted per-alert deduplication and local notifications; Android offers 15-minute background alert polling, ntfy-topic polling and UnifiedPush distributor registration (Sunup/ntfy) in Alert settings | Done on-device; Android background, ntfy and UnifiedPush delivery runtime-verified; iOS APNs push not planned |
 | Fare information | Yes | GTFS fare attributes/rules shown on route panels (price, currency, payment timing, transfers) | Done |
 | Bike share | Yes (plus scooters in some cities) | Keyless CityBikes stations, free bikes/docks, map markers and home-sheet section | Done for bikes; scooters/ride-hail not integrated |
 | Crowding / occupancy | Yes | Crowdsourced Seats / Standing / Packed reports stored in Worker KV (45-minute window) | Done (crowdsourced); agency occupancy feeds not ingested |
@@ -38,9 +38,10 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
   the user's own signing tool/account.
 - **Background push:** local notifications cover open/polling paths; Android offers optional
   15-minute background alert polling, ntfy-topic polling and UnifiedPush distributor registration
-  (Sunup/ntfy distributor apps via the UnifiedPush Android connector; the endpoint is stored for a
-  push backend). UnifiedPush delivery itself requires a distributor app and an application server.
-  iOS APNs push is out of scope without Apple Developer Program credentials.
+  (Sunup/ntfy distributor apps via the UnifiedPush Android connector). UnifiedPush registration and
+  message display are runtime-verified with Sunup; a production push sender (application
+  server/Worker) is still needed to deliver alerts. iOS APNs push is out of scope without Apple
+  Developer Program credentials.
 - **iOS universal links / AASA (not planned without Apple Developer Program):** `organicbuses://`
   links and Android App Links are implemented; Apple universal links need an Apple Team ID in
   `apple-app-site-association` plus Associated Domains entitlement, so they are out of scope for the
@@ -48,13 +49,11 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 
 ## Next achievable gap
 
-**Complete localisation and accessibility audit.** Android/iOS widgets, iOS GO Live Activities,
-Wear OS companion, native deep links and English/Spanish core strings are in place; remaining work
-is migrating the last English diagnostic strings and completing a full accessibility audit.
-watchOS, full UnifiedPush/Sunup distributor registration, iOS closed-app APNs push and iOS
-universal links/AASA are intentionally out of scope.
+All in-repo parity items are implemented. Walking turn-by-turn guidance is pending a product
+decision (lightweight compass/distance-to-stop mode vs. routing-API street directions). watchOS,
+iOS closed-app APNs push and iOS universal links/AASA are intentionally out of scope.
 
 ## Verification notes
 
-- Android alert delivery runtime-verified on RFCW80JVHKP: mock `/alerts` via `adb reverse` + forced JobScheduler job delivered `Test alert route 107`; mock ntfy topic delivered `ntfy test alert`; UnifiedPush connector/service compiles and is selectable in Alert settings (delivery still requires a UnifiedPush distributor app + push backend).
+- Android alert delivery runtime-verified on RFCW80JVHKP: mock `/alerts` via `adb reverse` + forced JobScheduler job delivered `Test alert route 107`; mock ntfy topic delivered `ntfy test alert`; UnifiedPush end-to-end verified with the Sunup distributor (`org.unifiedpush.distributor.sunup`) and a WebPush message accepted by Mozilla autopush (HTTP 201), delivered to the app `PushService` and shown as notification `UnifiedPush test 2` / `Sunup delivered this alert`.
 - Unsigned IPA is built and inspected on Linux; stock-device installation still requires sideload signing.
