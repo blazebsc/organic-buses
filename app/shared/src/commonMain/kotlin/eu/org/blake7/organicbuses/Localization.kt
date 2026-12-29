@@ -93,6 +93,8 @@ internal data class AppStrings(
     val goGetOffSoon: String,
     val goTimeToLeave: String,
     val goAlmostThere: String,
+    val addFavourite: String,
+    val removeFavourite: String,
 ) {
     private val isSpanish: Boolean get() = languageTag.startsWith("es")
 
@@ -237,6 +239,8 @@ internal val EnglishStrings = AppStrings(
     goGetOffSoon = "Get off soon",
     goTimeToLeave = "Time to leave",
     goAlmostThere = "Almost there",
+    addFavourite = "Add favourite",
+    removeFavourite = "Remove favourite",
 )
 
 internal val SpanishStrings = AppStrings(
@@ -330,6 +334,8 @@ internal val SpanishStrings = AppStrings(
     goGetOffSoon = "Bájate pronto",
     goTimeToLeave = "Es hora de salir",
     goAlmostThere = "Casi llegas",
+    addFavourite = "Añadir a favoritos",
+    removeFavourite = "Quitar de favoritos",
 )
 
 internal fun appStringsFor(languageTag: String?): AppStrings {

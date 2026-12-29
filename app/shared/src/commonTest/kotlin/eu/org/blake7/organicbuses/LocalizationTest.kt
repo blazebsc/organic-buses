@@ -51,7 +51,7 @@ class LocalizationTest {
                 strings.noOperatorsCity, strings.noRegionsCountry, strings.noRoutesTime,
                 strings.noRoutesNow, strings.noRoutesStops, strings.noServiceNow, strings.noUpcomingNearby,
                 strings.serviceAlert, strings.unknownEffect, strings.bikeShare, strings.goTripGuidance,
-                strings.goGetOffSoon, strings.goTimeToLeave, strings.goAlmostThere,
+                strings.goGetOffSoon, strings.goTimeToLeave, strings.goAlmostThere, strings.addFavourite, strings.removeFavourite,
                 strings.goTransfer, strings.goWalking, strings.goOnBoard, strings.goDone,
                 strings.goNextUp, strings.howBusy, strings.seats, strings.standing,
                 strings.packed, strings.thanksReporting, strings.fare, strings.serviceAlerts,

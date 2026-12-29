@@ -1905,9 +1905,11 @@ private fun BottomPanel(
                     .clickable(
                         onClickLabel = if (collapsed) strings.showNearbyLines else strings.hidePanelForMap,
                     ) { onCollapsedChange(!collapsed) }
-                    .semantics {
-                        contentDescription = if (collapsed) strings.showNearbyLines else strings.hidePanelForMap
-                    }
+                    .then(
+                        if (collapsed) Modifier else Modifier.semantics {
+                            contentDescription = strings.hidePanelForMap
+                        },
+                    )
                     .padding(top = 8.dp, bottom = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2385,7 +2387,7 @@ private fun NearbyRow(
             IconButton(onClick = onToggleFavorite, modifier = Modifier.size(28.dp)) {
                 Icon(
                     if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = LocalAppStrings.current.favourite,
+                    contentDescription = if (favorite) LocalAppStrings.current.removeFavourite else LocalAppStrings.current.addFavourite,
                     tint = if (favorite) bright else Color(0x66FFFFFF),
                     modifier = Modifier.size(20.dp),
                 )
@@ -2474,7 +2476,7 @@ private fun RouteDetailPanel(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = LocalAppStrings.current.favourite,
+                        contentDescription = if (favorite) LocalAppStrings.current.removeFavourite else LocalAppStrings.current.addFavourite,
                         tint = if (favorite) brightColor(route.color) else Color(0x88FFFFFF),
                     )
                 }
