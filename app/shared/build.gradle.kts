@@ -41,6 +41,7 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation("com.google.android.gms:play-services-wearable:19.0.0")
+            implementation("com.github.UnifiedPush:android-connector:3.0.10")
         }
         commonMain.dependencies {
             api(project(":core"))

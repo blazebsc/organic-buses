@@ -11,6 +11,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
+import org.unifiedpush.android.connector.PushService
+import org.unifiedpush.android.connector.UnifiedPush
+import org.unifiedpush.android.connector.FailedReason
+import org.unifiedpush.android.connector.data.PushEndpoint
+import org.unifiedpush.android.connector.data.PushMessage
 
 const val ALERT_DELIVERY_PREFS = "organic_buses_alert_delivery"
 private const val ALERT_JOB_ID = 9301
@@ -23,6 +28,17 @@ fun applyAndroidAlertDeliverySettings(context: Context, mode: String, ntfyTopic:
         .putString("mode", mode)
         .putString("ntfy_topic", ntfyTopic.trim())
         .apply()
+    if (mode == "unifiedpush") {
+        runCatching {
+            UnifiedPush.tryUseCurrentOrDefaultDistributor(context) { success ->
+                if (success) {
+                    UnifiedPush.register(context, messageForDistributor = "Organic Buses alerts")
+                }
+            }
+        }
+    } else {
+        runCatching { UnifiedPush.unregister(context) }
+    }
     syncAndroidAlertJob(context)
 }
 
@@ -52,7 +68,7 @@ private fun syncAndroidAlertJob(context: Context) {
     val prefs = context.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
     val mode = prefs.getString("mode", "off") ?: "off"
     val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-    if (mode == "off") {
+    if (mode == "off" || mode == "unifiedpush") {
         scheduler.cancel(ALERT_JOB_ID)
         return
     }
@@ -148,5 +164,39 @@ class AlertDeliveryJobService : JobService() {
         } finally {
             conn.disconnect()
         }
+    }
+}
+
+
+class UnifiedPushServiceImpl : PushService() {
+    override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
+        getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString("unifiedpush_endpoint", endpoint.url)
+            .apply()
+    }
+
+    override fun onMessage(message: PushMessage, instance: String) {
+        val text = String(message.content).trim()
+        if (text.isEmpty()) return
+        val title = runCatching {
+            val obj = JSONObject(text)
+            obj.optString("title").ifBlank { "Organic Buses" }
+        }.getOrDefault("Organic Buses")
+        val body = runCatching {
+            val obj = JSONObject(text)
+            obj.optString("message").ifBlank { obj.optString("body") }
+        }.getOrDefault(text)
+        TripAlertNotifier.notify(title, body.ifBlank { text })
+    }
+
+    override fun onRegistrationFailed(reason: FailedReason, instance: String) {
+        getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("unifiedpush_error", reason.toString()).apply()
+    }
+
+    override fun onUnregistered(instance: String) {
+        getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE).edit()
+            .remove("unifiedpush_endpoint").apply()
     }
 }

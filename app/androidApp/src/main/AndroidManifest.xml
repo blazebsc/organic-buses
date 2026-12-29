@@ -37,6 +37,13 @@
             </intent-filter>
         </activity>
         <service
+            android:name="eu.org.blake7.organicbuses.UnifiedPushServiceImpl"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+        <service
             android:name="eu.org.blake7.organicbuses.AlertDeliveryJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />

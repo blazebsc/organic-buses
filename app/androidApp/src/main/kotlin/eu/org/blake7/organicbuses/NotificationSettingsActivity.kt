@@ -40,6 +40,7 @@ class NotificationSettingsActivity : Activity() {
             "off" to "Off (alerts while app is open)",
             "background" to "Run in background (poll alerts every 15 min)",
             "ntfy" to "ntfy topic (ntfy.sh or self-hosted)",
+            "unifiedpush" to "UnifiedPush distributor (Sunup / ntfy app)",
         )
         val group = RadioGroup(this)
         val current = prefs.getString("mode", "off")
@@ -69,9 +70,10 @@ class NotificationSettingsActivity : Activity() {
                 val mode = when (checked) {
                     "background".hashCode() -> "background"
                     "ntfy".hashCode() -> "ntfy"
+                    "unifiedpush".hashCode() -> "unifiedpush"
                     else -> "off"
                 }
-                applyAndroidAlertDeliverySettings(applicationContext, mode, topic.text.toString())
+                applyAndroidAlertDeliverySettings(this@NotificationSettingsActivity, mode, topic.text.toString())
                 finish()
             }
         }
