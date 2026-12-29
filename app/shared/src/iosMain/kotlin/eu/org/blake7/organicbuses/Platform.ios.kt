@@ -180,4 +180,4 @@ actual fun platformUpdateTripLiveActivity(
 
 actual fun platformHasNotificationSettings(): Boolean = false
 
-actual fun platformUpdateAlertDeliveryConfig(alertsUrl: String?, favoriteRouteIds: Set<String>, favoriteStopIds: Set<String>) = Unit
+actual fun platformUpdateAlertDeliveryConfig(proxyBaseUrl: String, alertsUrl: String?, favoriteRouteIds: Set<String>, favoriteStopIds: Set<String>) = Unit

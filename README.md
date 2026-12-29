@@ -11,7 +11,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Route detail with direction toggle, stop list, next departures and route-specific alerts
 - GTFS route_type awareness: trams, metro, trains, ferries, trolleybuses and funiculars get matching map markers, mode labels and icons instead of all looking like buses
 - Bike-share integration (CityBikes / GBFS): numbered free-bike station markers on the map and an expandable Bike share section on the home sheet with station distance, free bikes and empty docks wherever a CityBikes network is near the selected area
-- Android alert delivery options in Alert settings: on-device alerts, optional 15-minute background alert polling (JobScheduler), ntfy-topic polling, or UnifiedPush distributor registration (Sunup / ntfy distributor app; endpoint stored on-device for a push backend)
+- Android alert delivery options in Alert settings: on-device alerts, optional 15-minute background alert polling (JobScheduler), ntfy-topic polling, or UnifiedPush distributor registration (Sunup / ntfy distributor app) backed by the Worker `/push/register` endpoint and 15-minute cron encrypted WebPush sender
 - Crowdsourced crowding: "How busy is this route?" Seats / Standing / Packed reports stored in the Worker KV (45-minute window, one vote per client per route per window; repeat taps update the same vote), with crowd labels on route details and nearby departures
 - Fare information from GTFS `fare_attributes.txt` / `fare_rules.txt`: price and currency, pay-on-board vs pay-before-boarding, transfer count/default and transfer validity shown on route details
 - Localisation and accessibility: English/Spanish strings for the app UI, GO guidance, alerts, widget snapshots, share/diagnostics and accessible labels for the sheet, search fields, map controls and favourite state, selected from the device language
@@ -54,7 +54,7 @@ See [docs/TRANSIT_PARITY.md](docs/TRANSIT_PARITY.md) for the feature-by-feature 
 - Not covered yet: Timaru/South Canterbury (MyWay by Metro is on-demand only, no fixed routes or public GTFS) and the West Coast (no local public bus service or GTFS; only commercial coaches)
 - Keyless trip planning and realtime times: Transitous (`api.transitous.org`, community MOTIS)
 - Bike share availability: CityBikes public API (`api.citybik.es`, keyless GBFS aggregator)
-- Android alert delivery options in Alert settings: on-device alerts, optional 15-minute background alert polling (JobScheduler), ntfy-topic polling, or UnifiedPush distributor registration (Sunup / ntfy distributor app; endpoint stored on-device for a push backend)
+- Android alert delivery options in Alert settings: on-device alerts, optional 15-minute background alert polling (JobScheduler), ntfy-topic polling, or UnifiedPush distributor registration (Sunup / ntfy distributor app) backed by the Worker `/push/register` endpoint and 15-minute cron encrypted WebPush sender
 - Crowdsourced crowding: Worker `/crowding/report` and `/crowding`, stored in Cloudflare KV (`CROWD_KV`)
 - Basemap: CARTO Dark Matter and OpenFreeMap Liberty (OpenStreetMap data)
 

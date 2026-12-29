@@ -884,6 +884,242 @@ function crowdRouteId(raw) {
   return String(raw || "").trim().slice(0, 120);
 }
 
+const PUSH_SUB_PREFIX = "push:sub:";
+
+function bytesToB64Url(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function b64UrlToBytes(str) {
+  const raw = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(raw + "=".repeat((4 - (raw.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function concatBytes(...parts) {
+  const len = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (const p of parts) {
+    out.set(p, off);
+    off += p.length;
+  }
+  return out;
+}
+
+async function hkdf(ikm, salt, info, bits) {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  const out = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, bits);
+  return new Uint8Array(out);
+}
+
+const textEncoder = new TextEncoder();
+const PUSH_INFO_PREFIX = textEncoder.encode("WebPush: info\x00");
+const PUSH_CEK_INFO = textEncoder.encode("Content-Encoding: aes128gcm\x00");
+const PUSH_NONCE_INFO = textEncoder.encode("Content-Encoding: nonce\x00");
+
+/** RFC 8291 / RFC 8188 aes128gcm encryption for a single-record push message. */
+export async function encryptWebPush(pubKeyB64, authB64, payloadBytes) {
+  const uaPub = b64UrlToBytes(pubKeyB64);
+  const auth = b64UrlToBytes(authB64);
+  if (uaPub.length !== 65 || uaPub[0] !== 4 || auth.length !== 16) throw new Error("invalid webpush keys");
+  if (payloadBytes.length + 17 > 4096) throw new Error("push payload too large");
+  const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", uaPub, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, eph.privateKey, 256),
+  );
+  const ikm = await hkdf(shared, auth, concatBytes(PUSH_INFO_PREFIX, uaPub, asPub), 256);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(ikm, salt, PUSH_CEK_INFO, 128);
+  const nonce = await hkdf(ikm, salt, PUSH_NONCE_INFO, 96);
+  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
+  const record = concatBytes(payloadBytes, new Uint8Array([2]));
+  const cipher = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, tagLength: 128 }, aesKey, record),
+  );
+  const header = new Uint8Array(21 + asPub.length);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096, false);
+  header[20] = asPub.length;
+  header.set(asPub, 21);
+  return concatBytes(header, cipher);
+}
+
+// ponytail: ephemeral VAPID key per isolate; swap to a secret key if a push service
+// ever rejects key rotation.
+let cachedVapidKey = null;
+async function vapidAuthHeader(endpoint, env = {}) {
+  if (!cachedVapidKey) {
+    cachedVapidKey = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  }
+  const pub = new Uint8Array(await crypto.subtle.exportKey("raw", cachedVapidKey.publicKey));
+  const hdr = bytesToB64Url(textEncoder.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {
+    aud: new URL(endpoint).origin,
+    exp: now + 12 * 3600,
+    sub: env.VAPID_SUBJECT || "mailto:alerts@organicbuses.blake7.eu.org",
+  };
+  const pl = bytesToB64Url(textEncoder.encode(JSON.stringify(claims)));
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    cachedVapidKey.privateKey,
+    textEncoder.encode(hdr + "." + pl),
+  );
+  return `vapid t=${hdr}.${pl}.${bytesToB64Url(new Uint8Array(sig))}, k=${bytesToB64Url(pub)}`;
+}
+
+export async function sendWebPush(sub, payloadBytes, env = {}) {
+  if (!sub || !sub.endpoint || !sub.pubKey || !sub.auth) return { ok: false, status: 400 };
+  const body = await encryptWebPush(sub.pubKey, sub.auth, payloadBytes);
+  const authorization = await vapidAuthHeader(sub.endpoint, env);
+  const resp = await fetch(sub.endpoint, {
+    method: "POST",
+    headers: {
+      TTL: "3600",
+      "Content-Encoding": "aes128gcm",
+      "Content-Type": "application/octet-stream",
+      Urgency: "high",
+      Authorization: authorization,
+    },
+    body,
+  });
+  return { ok: resp.ok, status: resp.status };
+}
+
+function validPushEndpoint(raw) {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.username || u.password || raw.length > 2048) return null;
+    return u;
+  } catch (e) {
+    return null;
+  }
+}
+
+function cleanIdList(value, max = 100) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((v) => String(v == null ? "" : v).trim()).filter(Boolean))].slice(0, max);
+}
+
+async function pushSubId(endpoint) {
+  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(endpoint));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function listPushSubscriptions(kv) {
+  const names = [];
+  let cursor;
+  do {
+    const opts = { prefix: PUSH_SUB_PREFIX };
+    if (cursor) opts.cursor = cursor;
+    const page = await kv.list(opts);
+    for (const k of page.keys || []) names.push(k.name);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return names;
+}
+
+function alertIdentity(alert) {
+  if (alert.id) return alert.id;
+  return [
+    alert.header || "",
+    alert.description || "",
+    alert.start || 0,
+    alert.end || 0,
+    (alert.routeIds || []).join(","),
+    (alert.stopIds || []).join(","),
+  ].join("|");
+}
+
+/** Poll registered alerts feeds and deliver matching alerts as encrypted WebPush messages. */
+export async function dispatchPushAlerts(env = {}, options = {}) {
+  const kv = env.CROWD_KV;
+  if (!kv) return { subscriptions: 0, sent: 0, removed: 0 };
+  const nowSec = Number(options.nowSec) || Math.floor(Date.now() / 1000);
+  const fetchImpl = options.fetch || fetch;
+  const sendImpl = options.sendWebPush || sendWebPush;
+  const alertCache = new Map();
+  let subscriptions = 0;
+  let sent = 0;
+  let removed = 0;
+  for (const key of await listPushSubscriptions(kv)) {
+    const raw = await kv.get(key);
+    if (!raw) continue;
+    let sub;
+    try { sub = JSON.parse(raw); } catch (e) { continue; }
+    subscriptions++;
+    if (!sub || !validPushEndpoint(sub.endpoint) || !validFeedUrl(sub.alertsUrl)) continue;
+    const routes = new Set(sub.routeIds || []);
+    const stops = new Set(sub.stopIds || []);
+    if (!routes.size && !stops.size) continue;
+    let alerts = alertCache.get(sub.alertsUrl);
+    if (alerts === undefined) {
+      try {
+        const resp = await fetchImpl(sub.alertsUrl, {
+          headers: { Accept: "*/*", "Accept-Encoding": "identity", "User-Agent": "OrganicBuses/1.0 Alerts" },
+        });
+        if (!resp.ok) throw new Error("alerts upstream " + resp.status);
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        alerts = looksLikeJson(bytes)
+          ? parseJsonGtfsRtAlerts(JSON.parse(new TextDecoder().decode(bytes)))
+          : parseServiceAlerts(bytes);
+      } catch (e) {
+        alerts = null;
+      }
+      alertCache.set(sub.alertsUrl, alerts);
+    }
+    if (!alerts) continue;
+    const seen = new Set(sub.seen || []);
+    let changed = false;
+    let gone = false;
+    for (const alert of alerts) {
+      const routeMatch = (alert.routeIds || []).some((r) => routes.has(r));
+      const stopMatch = (alert.stopIds || []).some((s) => stops.has(s));
+      if (!routeMatch && !stopMatch) continue;
+      if (alert.start && nowSec < alert.start) continue;
+      if (alert.end && nowSec > alert.end) continue;
+      const id = alertIdentity(alert);
+      if (seen.has(id)) continue;
+      const payload = textEncoder.encode(JSON.stringify({
+        title: (alert.header || "Service alert").slice(0, 200),
+        message: (alert.description || alert.header || "A service alert affects your favourite route or stop.").slice(0, 2000),
+      }));
+      let result;
+      try {
+        result = await sendImpl({ ...sub }, payload, env);
+      } catch (e) {
+        continue;
+      }
+      if (result && (result.status === 404 || result.status === 410)) {
+        gone = true;
+        break;
+      }
+      if (result && result.ok) {
+        seen.add(id);
+        changed = true;
+        sent++;
+      }
+    }
+    if (gone) {
+      await kv.delete(key);
+      removed++;
+      continue;
+    }
+    if (changed) {
+      sub.seen = [...seen].slice(-100);
+      await kv.put(key, JSON.stringify(sub));
+    }
+  }
+  return { subscriptions, sent, removed };
+}
+
 export default {
   async fetch(request, env = {}) {
     if (request.method === "OPTIONS") {
@@ -990,6 +1226,51 @@ export default {
       }
       return json({ routes });
     }
+    if (url.pathname === "/push/register") {
+      if (request.method !== "POST") return json({ error: "POST required" }, 405);
+      if (!env.CROWD_KV) return json({ error: "push storage not configured" }, 503);
+      let body = null;
+      try { body = await request.json(); } catch (e) { return json({ error: "invalid json" }, 400); }
+      const endpoint = body && typeof body.endpoint === "string" ? body.endpoint.trim() : "";
+      if (!validPushEndpoint(endpoint)) return json({ error: "valid https push endpoint required" }, 400);
+      const pubKey = body && typeof body.pubKey === "string" ? body.pubKey.trim() : "";
+      const auth = body && typeof body.auth === "string" ? body.auth.trim() : "";
+      let uaPub = null;
+      let uaAuth = null;
+      try {
+        uaPub = b64UrlToBytes(pubKey);
+        uaAuth = b64UrlToBytes(auth);
+      } catch (e) {
+        return json({ error: "invalid webpush keys" }, 400);
+      }
+      if (uaPub.length !== 65 || uaPub[0] !== 4 || uaAuth.length !== 16) {
+        return json({ error: "invalid webpush keys" }, 400);
+      }
+      const alertsUrl = body && typeof body.alertsUrl === "string" ? body.alertsUrl.trim() : "";
+      if (alertsUrl && !validFeedUrl(alertsUrl)) return json({ error: "valid alerts url required" }, 400);
+      const sub = {
+        endpoint,
+        pubKey,
+        auth,
+        alertsUrl,
+        routeIds: cleanIdList(body && body.routeIds),
+        stopIds: cleanIdList(body && body.stopIds),
+        seen: [],
+        updatedAt: Math.floor(Date.now() / 1000),
+      };
+      await env.CROWD_KV.put(PUSH_SUB_PREFIX + await pushSubId(endpoint), JSON.stringify(sub));
+      return json({ ok: true });
+    }
+    if (url.pathname === "/push/unregister") {
+      if (request.method !== "POST") return json({ error: "POST required" }, 405);
+      if (!env.CROWD_KV) return json({ error: "push storage not configured" }, 503);
+      let body = null;
+      try { body = await request.json(); } catch (e) { return json({ error: "invalid json" }, 400); }
+      const endpoint = body && typeof body.endpoint === "string" ? body.endpoint.trim() : "";
+      if (!validPushEndpoint(endpoint)) return json({ error: "valid https push endpoint required" }, 400);
+      await env.CROWD_KV.delete(PUSH_SUB_PREFIX + await pushSubId(endpoint));
+      return json({ ok: true });
+    }
     if (url.pathname === "/alerts") {
       const alertUrl = validFeedUrl(url.searchParams.get("url"));
       if (!alertUrl) return json({ error: "valid http(s) alerts url required" }, 400);
@@ -1045,5 +1326,8 @@ export default {
       }
     }
     return json({ error: "not found" }, 404);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(dispatchPushAlerts(env).catch(() => {}));
   },
 };

@@ -15,7 +15,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Turn-by-turn GO guidance | Yes | Live countdowns, current-leg highlighting, leave/board/get-off/arrive milestones | Done for transit legs; walking turn-by-turn not included |
 | Trip and departure notifications | Yes, including push | Local notifications for GO, departure reminders and leave/get-off alerts on Android, web and iOS (`UNUserNotificationCenter`); iOS foreground banners | Done while the app is running/scheduled; no remote APNs push |
 | Service alerts | Yes | Active-period filtering, alerts overlay, affected route badges, route-specific alerts | Done |
-| Disruption alerts for favourites | Yes | Favourite-route and favourite-stop alert matching with persisted per-alert deduplication and local notifications; Android offers 15-minute background alert polling, ntfy-topic polling and UnifiedPush distributor registration (Sunup/ntfy) in Alert settings | Done on-device; Android background, ntfy and UnifiedPush delivery runtime-verified; iOS APNs push not planned |
+| Disruption alerts for favourites | Yes | Favourite-route and favourite-stop alert matching with persisted per-alert deduplication and local notifications; Android offers 15-minute background alert polling, ntfy-topic polling and UnifiedPush distributor registration (Sunup/ntfy) in Alert settings, with Worker `/push/register` + 15-minute cron encrypted WebPush dispatch | Done on-device and via Worker push sender (Sunup runtime-verified); iOS APNs push not planned |
 | Fare information | Yes | GTFS fare attributes/rules shown on route panels (price, currency, payment timing, transfers) | Done |
 | Bike share | Yes (plus scooters in some cities) | Keyless CityBikes stations, free bikes/docks, map markers and home-sheet section | Done for bikes; scooters/ride-hail not integrated |
 | Crowding / occupancy | Yes | Crowdsourced Seats / Standing / Packed reports stored in Worker KV (45-minute window) | Done (crowdsourced); agency occupancy feeds not ingested |
@@ -38,10 +38,10 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
   the user's own signing tool/account.
 - **Background push:** local notifications cover open/polling paths; Android offers optional
   15-minute background alert polling, ntfy-topic polling and UnifiedPush distributor registration
-  (Sunup/ntfy distributor apps via the UnifiedPush Android connector). UnifiedPush registration and
-  message display are runtime-verified with Sunup; a production push sender (application
-  server/Worker) is still needed to deliver alerts. iOS APNs push is out of scope without Apple
-  Developer Program credentials.
+  (Sunup/ntfy distributor apps via the UnifiedPush Android connector). The app registers its
+  endpoint, WebPush keys and favourite routes with the Worker (`POST /push/register`), and a
+  15-minute cron trigger polls registered alerts feeds and sends matching alerts as encrypted
+  WebPush notifications. iOS APNs push is out of scope without Apple Developer Program credentials.
 - **iOS universal links / AASA (not planned without Apple Developer Program):** `organicbuses://`
   links and Android App Links are implemented; Apple universal links need an Apple Team ID in
   `apple-app-site-association` plus Associated Domains entitlement, so they are out of scope for the
@@ -49,11 +49,12 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 
 ## Next achievable gap
 
-All in-repo parity items are implemented. Walking turn-by-turn guidance is pending a product
-decision (lightweight compass/distance-to-stop mode vs. routing-API street directions). watchOS,
-iOS closed-app APNs push and iOS universal links/AASA are intentionally out of scope.
+Walking turn-by-turn guidance is the only undecided product item (lightweight compass/distance
+mode vs. routing-API street directions). watchOS, iOS closed-app APNs push and iOS universal
+links/AASA are intentionally out of scope.
 
 ## Verification notes
 
 - Android alert delivery runtime-verified on RFCW80JVHKP: mock `/alerts` via `adb reverse` + forced JobScheduler job delivered `Test alert route 107`; mock ntfy topic delivered `ntfy test alert`; UnifiedPush end-to-end verified with the Sunup distributor (`org.unifiedpush.distributor.sunup`) and a WebPush message accepted by Mozilla autopush (HTTP 201), delivered to the app `PushService` and shown as notification `UnifiedPush test 2` / `Sunup delivered this alert`.
 - Unsigned IPA is built and inspected on Linux; stock-device installation still requires sideload signing.
+- UnifiedPush Worker sender runtime-verified: production Worker version `9fc66b30-aa98-4080-9dc3-07725c73acfb` (15-minute cron `*/15 * * * *`) stored the phone's Sunup endpoint, WebPush keys and favourite route `107` via app `POST /push/register`; Worker `dispatchPushAlerts` against that stored subscription matched a mock GTFS-RT alert for route `107`, encrypted it (RFC 8291), delivered via Mozilla autopush, and the phone showed `Worker push test 107` / `Sent by Organic Buses Worker scheduled dispatch`. The phone's current Horizons region has no alerts feed, so its live `alertsUrl` is empty; regions with a GTFS-RT alerts URL register it automatically.

@@ -1,5 +1,6 @@
 import assert from "node:assert";
-import worker, { joinRideGuideVehicles, normalizeGtfsRt, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseServiceAlerts, parseVehiclePositions } from "./src/index.js";
+import nodeCrypto from "node:crypto";
+import worker, { dispatchPushAlerts, joinRideGuideVehicles, normalizeGtfsRt, parseJsonGtfsRtVehicles, parseRideGuideFeed, parseServiceAlerts, parseVehiclePositions } from "./src/index.js";
 
 function varint(n) {
   const out = [];
@@ -146,6 +147,11 @@ const kvStore = new Map();
 const fakeKv = {
   async get(key) { return kvStore.get(key) ?? null; },
   async put(key, value) { kvStore.set(key, value); },
+  async delete(key) { kvStore.delete(key); },
+  async list(opts = {}) {
+    const prefix = opts.prefix || "";
+    return { keys: [...kvStore.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true };
+  },
 };
 const reportResp = await worker.fetch(new Request("https://x/crowding/report", {
   method: "POST",
@@ -200,4 +206,142 @@ const unknown = await worker.fetch(new Request("https://x/vehicles?region=nowher
 assert.strictEqual(unknown.status, 404);
 const staticMissing = await worker.fetch(new Request("https://x/static/canterbury.zip"), {}, {});
 assert.strictEqual(staticMissing.status, 503);
+
+function decryptPush(body, ua, auth) {
+  const bytes = Buffer.from(body);
+  const salt = bytes.subarray(0, 16);
+  const rs = bytes.readUInt32BE(16);
+  const idlen = bytes[20];
+  const asPub = bytes.subarray(21, 21 + idlen);
+  const ct = bytes.subarray(21 + idlen);
+  const shared = ua.computeSecret(asPub);
+  const info = Buffer.concat([Buffer.from("WebPush: info\x00"), ua.getPublicKey(), asPub]);
+  const ikm = Buffer.from(nodeCrypto.hkdfSync("sha256", shared, auth, info, 32));
+  const cek = Buffer.from(nodeCrypto.hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: aes128gcm\x00"), 16));
+  const nonce = Buffer.from(nodeCrypto.hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: nonce\x00"), 12));
+  const decipher = nodeCrypto.createDecipheriv("aes-128-gcm", cek, nonce);
+  decipher.setAuthTag(ct.subarray(ct.length - 16));
+  const plain = Buffer.concat([decipher.update(ct.subarray(0, ct.length - 16)), decipher.final()]);
+  let end = plain.length - 1;
+  while (end >= 0 && plain[end] !== 2) end--;
+  return { plaintext: plain.subarray(0, end), rs };
+}
+
+// UnifiedPush: register a device endpoint, dispatch matching alerts encrypted with RFC 8291.
+const ua = nodeCrypto.createECDH("prime256v1");
+const uaPub = ua.generateKeys();
+const authSecret = nodeCrypto.randomBytes(16);
+const pushEndpoint = "https://updates.push.services.mozilla.com/wpush/v1/test-endpoint";
+const regResp = await worker.fetch(new Request("https://x/push/register", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    endpoint: pushEndpoint,
+    pubKey: uaPub.toString("base64url"),
+    auth: authSecret.toString("base64url"),
+    alertsUrl: "https://alerts.example.test/feed.json",
+    routeIds: ["route-42"],
+    stopIds: [],
+  }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(regResp.status, 200);
+assert.strictEqual((await regResp.json()).ok, true);
+const badReg = await worker.fetch(new Request("https://x/push/register", {
+  method: "POST",
+  body: JSON.stringify({ endpoint: "http://insecure.example/x", pubKey: "bad", auth: "bad" }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(badReg.status, 400);
+
+const dispatched = [];
+const savedFetch = globalThis.fetch;
+globalThis.fetch = async (target, init = {}) => {
+  const u = String(target);
+  if (u === "https://alerts.example.test/feed.json") {
+    return new Response(JSON.stringify({
+      entity: [
+        {
+          id: "alert-match",
+          alert: {
+            header_text: { translation: [{ text: "Detour route 42", language: "en" }] },
+            description_text: { translation: [{ text: "Use stop B", language: "en" }] },
+            informed_entity: [{ route_id: "route-42" }],
+          },
+        },
+        {
+          id: "alert-other",
+          alert: {
+            header_text: { translation: [{ text: "Other route", language: "en" }] },
+            informed_entity: [{ route_id: "route-999" }],
+          },
+        },
+      ],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  if (u === pushEndpoint) {
+    dispatched.push({ headers: init.headers, body: init.body });
+    return new Response(null, { status: 201 });
+  }
+  throw new Error("unexpected fetch " + u);
+};
+try {
+  const first = await dispatchPushAlerts({ CROWD_KV: fakeKv }, { nowSec: 1798516000 });
+  assert.strictEqual(first.sent, 1);
+  assert.strictEqual(dispatched.length, 1);
+  assert.strictEqual(dispatched[0].headers["Content-Encoding"], "aes128gcm");
+  const authHeader = dispatched[0].headers.Authorization;
+  assert.ok(authHeader.startsWith("vapid t="));
+  const token = authHeader.slice("vapid t=".length).split(",")[0];
+  const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+  assert.strictEqual(claims.aud, "https://updates.push.services.mozilla.com");
+  const decrypted = decryptPush(dispatched[0].body, ua, authSecret);
+  assert.strictEqual(decrypted.rs, 4096);
+  const msg = JSON.parse(decrypted.plaintext.toString());
+  assert.strictEqual(msg.title, "Detour route 42");
+  assert.strictEqual(msg.message, "Use stop B");
+  const second = await dispatchPushAlerts({ CROWD_KV: fakeKv }, { nowSec: 1798516060 });
+  assert.strictEqual(second.sent, 0);
+  assert.strictEqual(dispatched.length, 1);
+  const unreg = await worker.fetch(new Request("https://x/push/unregister", {
+    method: "POST",
+    body: JSON.stringify({ endpoint: pushEndpoint }),
+  }), { CROWD_KV: fakeKv }, {});
+  assert.strictEqual(unreg.status, 200);
+  assert.strictEqual([...kvStore.keys()].filter((k) => k.startsWith("push:sub:")).length, 0);
+} finally {
+  globalThis.fetch = savedFetch;
+}
+
+// Gone push subscriptions (HTTP 410) are removed during dispatch.
+const goneEndpoint = "https://updates.push.services.mozilla.com/wpush/v1/gone-endpoint";
+const goneReg = await worker.fetch(new Request("https://x/push/register", {
+  method: "POST",
+  body: JSON.stringify({
+    endpoint: goneEndpoint,
+    pubKey: uaPub.toString("base64url"),
+    auth: authSecret.toString("base64url"),
+    alertsUrl: "https://alerts.example.test/gone.json",
+    routeIds: ["route-gone"],
+    stopIds: [],
+  }),
+}), { CROWD_KV: fakeKv }, {});
+assert.strictEqual(goneReg.status, 200);
+const savedGoneFetch = globalThis.fetch;
+globalThis.fetch = async (target) => {
+  const u = String(target);
+  if (u === "https://alerts.example.test/gone.json") {
+    return new Response(JSON.stringify({ entity: [{ id: "gone-1", alert: {
+      header_text: { translation: [{ text: "Gone alert", language: "en" }] },
+      informed_entity: [{ route_id: "route-gone" }],
+    } }] }), { status: 200 });
+  }
+  if (u === goneEndpoint) return new Response(null, { status: 410 });
+  throw new Error("unexpected fetch " + u);
+};
+try {
+  const gone = await dispatchPushAlerts({ CROWD_KV: fakeKv });
+  assert.strictEqual(gone.removed, 1);
+  assert.strictEqual([...kvStore.keys()].filter((k) => k.startsWith("push:sub:")).length, 0);
+} finally {
+  globalThis.fetch = savedGoneFetch;
+}
 console.log("live-proxy tests OK");

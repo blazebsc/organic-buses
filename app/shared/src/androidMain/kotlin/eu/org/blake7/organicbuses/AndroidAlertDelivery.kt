@@ -7,6 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import eu.org.blake7.organicbuses.core.DEFAULT_LIVE_PROXY_URL
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
@@ -23,26 +24,29 @@ private const val ALERT_JOB_ID = 9301
 actual fun platformHasNotificationSettings(): Boolean = true
 
 fun applyAndroidAlertDeliverySettings(context: Context, mode: String, ntfyTopic: String) {
-    context.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
-        .edit()
+    val prefs = context.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
+    val previousEndpoint = prefs.getString("unifiedpush_endpoint", null)
+    prefs.edit()
         .putString("mode", mode)
         .putString("ntfy_topic", ntfyTopic.trim())
         .apply()
     if (mode == "unifiedpush") {
-        runCatching {
-            UnifiedPush.tryUseCurrentOrDefaultDistributor(context) { success ->
-                if (success) {
-                    UnifiedPush.register(context, messageForDistributor = "Organic Buses alerts")
-                }
-            }
-        }
+        registerUnifiedPushWithDistributor(context)
+        syncUnifiedPushRegistration(context)
     } else {
         runCatching { UnifiedPush.unregister(context) }
+        if (!previousEndpoint.isNullOrBlank()) unregisterUnifiedPushFromServer(context, previousEndpoint)
+        prefs.edit()
+            .remove("unifiedpush_endpoint")
+            .remove("unifiedpush_pubkey")
+            .remove("unifiedpush_auth")
+            .apply()
     }
     syncAndroidAlertJob(context)
 }
 
 actual fun platformUpdateAlertDeliveryConfig(
+    proxyBaseUrl: String,
     alertsUrl: String?,
     favoriteRouteIds: Set<String>,
     favoriteStopIds: Set<String>,
@@ -50,18 +54,80 @@ actual fun platformUpdateAlertDeliveryConfig(
     val ctx = alertDeliveryContext ?: return
     ctx.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
         .edit()
+        .putString("push_server_url", proxyBaseUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL })
         .putString("alerts_url", alertsUrl.orEmpty())
         .putString("favorite_routes", favoriteRouteIds.joinToString("\n"))
         .putString("favorite_stops", favoriteStopIds.joinToString("\n"))
         .apply()
     syncAndroidAlertJob(ctx)
+    syncUnifiedPushRegistration(ctx)
 }
 
 private var alertDeliveryContext: Context? = null
 
 fun initAndroidAlertDelivery(context: Context) {
     alertDeliveryContext = context.applicationContext
+    val prefs = context.applicationContext.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString("mode", "off") == "unifiedpush") {
+        registerUnifiedPushWithDistributor(context.applicationContext)
+        syncUnifiedPushRegistration(context.applicationContext)
+    }
     syncAndroidAlertJob(context.applicationContext)
+}
+
+private fun registerUnifiedPushWithDistributor(context: Context) {
+    runCatching {
+        UnifiedPush.tryUseCurrentOrDefaultDistributor(context) { success ->
+            if (success) {
+                UnifiedPush.register(context, messageForDistributor = "Organic Buses alerts")
+            }
+        }
+    }
+}
+
+private fun syncUnifiedPushRegistration(context: Context) {
+    val prefs = context.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString("mode", "off") != "unifiedpush") return
+    val endpoint = prefs.getString("unifiedpush_endpoint", null)?.takeIf { it.isNotBlank() } ?: return
+    val pubKey = prefs.getString("unifiedpush_pubkey", null)?.takeIf { it.isNotBlank() } ?: return
+    val auth = prefs.getString("unifiedpush_auth", null)?.takeIf { it.isNotBlank() } ?: return
+    val server = prefs.getString("push_server_url", null)?.trim()?.ifBlank { null } ?: DEFAULT_LIVE_PROXY_URL
+    val payload = JSONObject()
+        .put("endpoint", endpoint)
+        .put("pubKey", pubKey)
+        .put("auth", auth)
+        .put("alertsUrl", prefs.getString("alerts_url", "").orEmpty())
+        .put("routeIds", JSONArray(prefs.getString("favorite_routes", "").orEmpty().split('\n').filter { it.isNotBlank() }))
+        .put("stopIds", JSONArray(prefs.getString("favorite_stops", "").orEmpty().split('\n').filter { it.isNotBlank() }))
+    Thread {
+        runCatching { postJson("${server.trimEnd('/')}/push/register", payload.toString()) }
+            .onFailure { android.util.Log.e("AlertDelivery", "unifiedpush register failed", it) }
+    }.start()
+}
+
+private fun unregisterUnifiedPushFromServer(context: Context, endpoint: String) {
+    val prefs = context.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
+    val server = prefs.getString("push_server_url", null)?.trim()?.ifBlank { null } ?: DEFAULT_LIVE_PROXY_URL
+    val payload = JSONObject().put("endpoint", endpoint).toString()
+    Thread {
+        runCatching { postJson("${server.trimEnd('/')}/push/unregister", payload) }
+            .onFailure { android.util.Log.e("AlertDelivery", "unifiedpush unregister failed", it) }
+    }.start()
+}
+
+private fun postJson(url: String, body: String): Int {
+    val conn = (URL(url).openConnection() as HttpURLConnection)
+    return try {
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        conn.responseCode
+    } finally {
+        conn.disconnect()
+    }
 }
 
 private fun syncAndroidAlertJob(context: Context) {
@@ -172,10 +238,14 @@ class AlertDeliveryJobService : JobService() {
 
 class UnifiedPushServiceImpl : PushService() {
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
-        getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
-            .edit()
+        val editor = getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE).edit()
             .putString("unifiedpush_endpoint", endpoint.url)
-            .apply()
+        endpoint.pubKeySet?.let {
+            editor.putString("unifiedpush_pubkey", it.pubKey)
+            editor.putString("unifiedpush_auth", it.auth)
+        }
+        editor.apply()
+        syncUnifiedPushRegistration(applicationContext)
     }
 
     override fun onMessage(message: PushMessage, instance: String) {
@@ -199,6 +269,9 @@ class UnifiedPushServiceImpl : PushService() {
 
     override fun onUnregistered(instance: String) {
         getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE).edit()
-            .remove("unifiedpush_endpoint").apply()
+            .remove("unifiedpush_endpoint")
+            .remove("unifiedpush_pubkey")
+            .remove("unifiedpush_auth")
+            .apply()
     }
 }

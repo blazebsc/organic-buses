@@ -58,8 +58,13 @@ expect fun platformLanguageTag(): String?
 /** True where notification delivery settings (background polling / UnifiedPush / ntfy) are available. */
 expect fun platformHasNotificationSettings(): Boolean
 
-/** Publish the current alerts URL and favourites for Android background alert delivery. */
-expect fun platformUpdateAlertDeliveryConfig(alertsUrl: String?, favoriteRouteIds: Set<String>, favoriteStopIds: Set<String>)
+/** Publish the proxy base, current alerts URL and favourites for Android alert delivery. */
+expect fun platformUpdateAlertDeliveryConfig(
+    proxyBaseUrl: String,
+    alertsUrl: String?,
+    favoriteRouteIds: Set<String>,
+    favoriteStopIds: Set<String>,
+)
 
 /** Update or clear the OS live activity shown during GO guidance. */
 expect fun platformUpdateTripLiveActivity(

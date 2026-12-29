@@ -548,8 +548,10 @@ fun App(
             }
         }
 
-        LaunchedEffect(currentLiveAlertsUrl, favorites) {
+        val alertPushServerUrl = proxyUrl.trim().ifBlank { DEFAULT_LIVE_PROXY_URL }
+        LaunchedEffect(currentLiveAlertsUrl, favorites, alertPushServerUrl) {
             platformUpdateAlertDeliveryConfig(
+                alertPushServerUrl,
                 currentLiveAlertsUrl,
                 routeFavoriteIds(favorites),
                 stopFavoriteIds(favorites),
