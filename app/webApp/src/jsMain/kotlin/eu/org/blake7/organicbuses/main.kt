@@ -90,11 +90,33 @@ private suspend fun browserLocation(): LatLon? = suspendCancellableCoroutine { c
     }
 }
 
+private fun installBrowserHeading(onChange: (Float) -> Unit) {
+    try {
+        val install: dynamic = js("""(function(cb) {
+            function handler(e) {
+                var h = null;
+                if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;
+                else if (typeof e.alpha === 'number' && !isNaN(e.alpha)) h = (360 - e.alpha) % 360;
+                if (h !== null) cb(h);
+            }
+            if (window.DeviceOrientationEvent) {
+                window.addEventListener('deviceorientationabsolute', handler, true);
+                window.addEventListener('deviceorientation', handler, true);
+            }
+        })""")
+        val callback: (dynamic) -> Unit = { value -> onChange((value as Number).toFloat()) }
+        install(callback)
+    } catch (t: Throwable) {
+    }
+}
+
 @Composable
 private fun WebApp() {
     var location by remember { mutableStateOf<LatLon?>(null) }
+    var heading by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(Unit) {
         location = browserLocation()
+        installBrowserHeading { heading = it }
     }
     val initialFavorites = remember {
         prefsGet("ob_favorites")?.split("\n")?.filter { it.isNotBlank() }?.toSet().orEmpty()
@@ -106,6 +128,7 @@ private fun WebApp() {
     } else storedProxyUrl
     App(
         userLocation = location,
+        userHeading = heading,
         initialFavorites = initialFavorites,
         onFavoritesChanged = { prefsSet("ob_favorites", it.joinToString("\n")) },
         initialRegionId = remember { prefsGet("ob_region") },

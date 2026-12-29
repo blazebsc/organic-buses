@@ -14,6 +14,7 @@ final class LocationController: NSObject, ObservableObject, CLLocationManagerDel
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         manager.requestWhenInUseAuthorization()
         manager.startUpdatingLocation()
+        manager.startUpdatingHeading()
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -31,6 +32,11 @@ final class LocationController: NSObject, ObservableObject, CLLocationManagerDel
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude
         )
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        let value = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        host.updateHeading(degrees: value)
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}

@@ -1,6 +1,7 @@
 package eu.org.blake7.organicbuses
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlin.math.roundToInt
 
 internal data class AppStrings(
     val languageTag: String,
@@ -172,6 +173,37 @@ internal data class AppStrings(
     fun goNowUpper(): String = if (isSpanish) "AHORA" else "NOW"
     fun goStartWord(): String = if (isSpanish) "Inicio" else "Start"
     fun goToPlace(name: String): String = if (isSpanish) "a $name" else "to $name"
+    fun walkDistance(meters: Double): String {
+        if (meters < 1000.0) {
+            val m = if (meters < 50.0) meters.roundToInt().coerceAtLeast(1)
+            else ((meters / 10.0).roundToInt() * 10).coerceAtLeast(1)
+            return "$m m"
+        }
+        val tenths = (meters / 100.0).roundToInt()
+        val whole = tenths / 10
+        val frac = tenths % 10
+        return if (isSpanish) "$whole,$frac km" else "$whole.$frac km"
+    }
+    fun goWalkDistanceTarget(distance: String, stop: String): String =
+        if (isSpanish) "Camina $distance hasta $stop" else "Walk $distance to $stop"
+    fun goRelativeDirection(relativeDegrees: Double): String = when (walkTurn(relativeDegrees)) {
+        WalkTurn.AHEAD -> if (isSpanish) "Todo recto" else "Straight ahead"
+        WalkTurn.SLIGHT_RIGHT -> if (isSpanish) "Ligeramente a la derecha" else "Bear right"
+        WalkTurn.RIGHT -> if (isSpanish) "Gira a la derecha" else "Turn right"
+        WalkTurn.BEHIND -> if (isSpanish) "A tu espalda" else "Behind you"
+        WalkTurn.LEFT -> if (isSpanish) "Gira a la izquierda" else "Turn left"
+        WalkTurn.SLIGHT_LEFT -> if (isSpanish) "Ligeramente a la izquierda" else "Bear left"
+    }
+    fun goHeadCompass(bearingDegrees: Double): String {
+        val idx = compassPointIndex(bearingDegrees)
+        val dirsEn = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+        val dirsEs = listOf("el norte", "el noreste", "el este", "el sureste", "el sur", "el suroeste", "el oeste", "el noroeste")
+        return if (isSpanish) "Avanza hacia ${dirsEs[idx]}" else "Head ${dirsEn[idx]}"
+    }
+    fun goAtStop(name: String): String = if (isSpanish) "Estás en $name" else "You're at $name"
+    fun goAtStopTitle(): String = if (isSpanish) "En la parada" else "At the stop"
+    fun goArrowToStop(stop: String): String =
+        if (isSpanish) "Dirección a $stop" else "Direction to $stop"
     fun tripTitle(destination: String): String = when {
         destination.isBlank() -> if (isSpanish) "Viaje en Organic Buses" else "Organic Buses trip"
         isSpanish -> "Viaje en Organic Buses a $destination"

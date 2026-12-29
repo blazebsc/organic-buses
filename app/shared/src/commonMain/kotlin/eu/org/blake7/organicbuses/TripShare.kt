@@ -66,21 +66,28 @@ internal fun encodeSharedTrip(journey: UiJourney): String {
             ).joinToString("|") { escapeShareField(it) },
         )
         journey.legs.forEach { leg ->
-            add(
-                listOf(
-                    leg.mode,
-                    leg.routeShortName,
-                    leg.headsign,
-                    leg.colorHex,
-                    leg.textColorHex,
-                    leg.fromName,
-                    leg.toName,
-                    leg.startHm,
-                    leg.endHm,
-                    leg.durationMin.toString(),
-                    if (leg.realTime) "1" else "0",
-                ).joinToString("|") { escapeShareField(it) },
+            val fields = mutableListOf(
+                leg.mode,
+                leg.routeShortName,
+                leg.headsign,
+                leg.colorHex,
+                leg.textColorHex,
+                leg.fromName,
+                leg.toName,
+                leg.startHm,
+                leg.endHm,
+                leg.durationMin.toString(),
+                if (leg.realTime) "1" else "0",
             )
+            if (leg.fromLat != null || leg.fromLon != null || leg.toLat != null || leg.toLon != null) {
+                fields += listOf(
+                    leg.fromLat?.toString().orEmpty(),
+                    leg.fromLon?.toString().orEmpty(),
+                    leg.toLat?.toString().orEmpty(),
+                    leg.toLon?.toString().orEmpty(),
+                )
+            }
+            add(fields.joinToString("|") { escapeShareField(it) })
         }
     }
     return Base64.UrlSafe.encode(lines.joinToString("\n").encodeToByteArray()).trimEnd('=')
@@ -102,7 +109,7 @@ internal fun decodeSharedTrip(token: String): UiJourney? {
         for (line in lines.drop(2)) {
             if (line.isNotEmpty()) {
                 val leg = line.split('|').map(::unescapeShareField)
-                if (leg.size != 11) return null
+                if (leg.size != 11 && leg.size != 15) return null
                 legs += UiLeg(
                     mode = leg[0],
                     routeShortName = leg[1],
@@ -115,6 +122,10 @@ internal fun decodeSharedTrip(token: String): UiJourney? {
                     endHm = leg[8],
                     durationMin = leg[9].toIntOrNull() ?: return null,
                     realTime = leg[10] == "1",
+                    fromLat = leg.getOrNull(11)?.toDoubleOrNull(),
+                    fromLon = leg.getOrNull(12)?.toDoubleOrNull(),
+                    toLat = leg.getOrNull(13)?.toDoubleOrNull(),
+                    toLon = leg.getOrNull(14)?.toDoubleOrNull(),
                 )
             }
         }

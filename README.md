@@ -1,6 +1,6 @@
 # Organic Buses
 
-A free, open source bus app for New Zealand. No accounts, no keys for users, no tracking.
+A free, open source transit app that works worldwide — live buses, ferries, trams and trains. No accounts, no keys for users, no tracking.
 
 ## Features
 
@@ -26,7 +26,7 @@ A free, open source bus app for New Zealand. No accounts, no keys for users, no 
 - Optional per-region free API key entry for keyed live feeds (stored on-device, passed through the Worker)
 - Trip planner with leave-now, +30 min, +1 hr and arrive-by time options (via Transitous), selectable start stop (near you or any stop search), plus step-by-step details: walking legs, board/alight stops, times, live trip flags and an Open route action
 - Live trip sharing: share a selected trip from trip steps or GO; the link encodes the itinerary and restores the trip detail on web, and native share sheets are used on Android/iOS
-- GO trip guidance: live countdown to leave/board/get off/arrive (clock time for trips over an hour out), current-leg highlighting, milestones, leave-now and get-off alert banner, plus local notifications on Android, iOS (`UNUserNotificationCenter`) and web where allowed
+- GO trip guidance: live countdown to leave/board/get off/arrive (clock time for trips over an hour out), current-leg highlighting, milestones, leave-now and get-off alert banner, plus a compass/distance walking card with GPS distance, heading-relative direction arrow and at-stop alert; local notifications on Android, iOS (`UNUserNotificationCenter`) and web where allowed
 - Departure reminders: schedule a local reminder 5 minutes before a planned trip departs from the journey details (AlarmManager notification on Android, `UNUserNotificationCenter` on iOS, browser Notification on web)
 - Fifteen NZ regions and cities with timetables parsed on the device from GTFS, cached for offline reuse: Auckland, Christchurch/Canterbury, Dunedin, Gisborne, Hamilton/Waikato, Hawke's Bay, Invercargill/Southland, Manawatū-Whanganui, Marlborough, Nelson, Northland/Whangārei, Queenstown, Taranaki, Tauranga/Bay of Plenty and Wellington
 - Live buses in Auckland, Christchurch, Dunedin, Gisborne, Hamilton, Hawke's Bay, Invercargill, Manawatū-Whanganui, Nelson, Northland, Queenstown, Taranaki, Tauranga and Wellington

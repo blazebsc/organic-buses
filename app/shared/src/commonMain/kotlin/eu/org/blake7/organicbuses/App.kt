@@ -290,6 +290,7 @@ private fun Modifier.swipeDownToCollapse(onCollapse: () -> Unit): Modifier = poi
 @Composable
 fun App(
     userLocation: LatLon? = null,
+    userHeading: Float? = null,
     initialFavorites: Set<String> = emptySet(),
     onFavoritesChanged: (Set<String>) -> Unit = {},
     initialRegionId: String? = null,
@@ -367,6 +368,7 @@ fun App(
         var dark by remember { mutableStateOf(true) }
         var favorites by remember { mutableStateOf(initialFavorites) }
         var activeGoSession by remember { mutableStateOf<GoSession?>(null) }
+        var loadedRegionId by remember { mutableStateOf<String?>(null) }
         val shapeCache = remember { mutableStateMapOf<String, Shape>() }
 
         var selectedRouteId by remember { mutableStateOf<String?>(null) }
@@ -450,6 +452,8 @@ fun App(
         LaunchedEffect(regionId, regions.size) {
             val foundRegion = regions.firstOrNull { it.id == regionId }
             if (foundRegion == null && regionId.startsWith("mdb-") && !worldCatalogLoaded) return@LaunchedEffect
+            if (loadedRegionId == regionId) return@LaunchedEffect
+            loadedRegionId = regionId
             val region = foundRegion ?: NzRegions.builtin.first()
             routes = emptyList()
             routeFares = emptyMap()
@@ -1493,6 +1497,8 @@ fun App(
                     destinationName = destinationStop?.name
                         ?: session.trip.legs.lastOrNull()?.toName.orEmpty(),
                     nowEpoch = nowEpoch,
+                    userLocation = userLocation,
+                    userHeading = userHeading,
                     onClose = { activeGoSession = null },
                     onShare = { shareTrip(session.trip) },
                 )
@@ -2725,6 +2731,10 @@ private fun localToUi(j: Journey, routesById: Map<String, Route>, stopsById: Map
             endHm = formatTimeOfDay(leg.arriveSecs),
             durationMin = ((leg.arriveSecs - leg.departSecs) / 60).coerceAtLeast(1),
             realTime = leg.live,
+            fromLat = stopsById[leg.boardStopId]?.lat,
+            fromLon = stopsById[leg.boardStopId]?.lon,
+            toLat = stopsById[leg.alightStopId]?.lat,
+            toLon = stopsById[leg.alightStopId]?.lon,
         )
     }
     return UiJourney(
@@ -2752,6 +2762,10 @@ private fun trToUi(it: TrItinerary, zone: TimeZone): UiJourney {
             endHm = localHm(l.endTime, zone),
             durationMin = (l.duration / 60).coerceAtLeast(1),
             realTime = l.realTime,
+            fromLat = l.from?.lat,
+            fromLon = l.from?.lon,
+            toLat = l.to?.lat,
+            toLon = l.to?.lon,
         )
     }
     return UiJourney(

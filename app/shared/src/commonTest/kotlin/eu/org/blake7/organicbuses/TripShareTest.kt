@@ -52,6 +52,25 @@ class TripShareTest {
     }
 
     @Test
+    fun sharedTripRoundTripsStopCoordinatesAndKeepsLegacyTokens() {
+        val withCoords = journey.copy(
+            legs = listOf(
+                journey.legs[0].copy(toLat = -40.35, toLon = 175.61),
+                journey.legs[1].copy(fromLat = -40.35, fromLon = 175.61, toLat = -40.36, toLon = 175.62),
+            ),
+        )
+        assertEquals(withCoords, decodeSharedTrip(encodeSharedTrip(withCoords)))
+        val legacy = kotlin.io.encoding.Base64.UrlSafe.encode(
+            ("v1\n08:15|08:47|32|1|route-107\n" +
+                "WALK|||455A64|FFFFFF|Start|Main St|08:15|08:20|5|0").encodeToByteArray(),
+        ).trimEnd('=')
+        val decoded = assertNotNull(decodeSharedTrip(legacy))
+        assertEquals(1, decoded.legs.size)
+        assertNull(decoded.legs[0].fromLat)
+        assertNull(decoded.legs[0].toLon)
+    }
+
+    @Test
     fun shareUrlCarriesRegionDestinationAndRestorableTrip() {
         val url = buildTripShareUrl("mdb-674", "750489", journey)
         assertTrue(url.startsWith(SHARE_BASE_URL + "?"))

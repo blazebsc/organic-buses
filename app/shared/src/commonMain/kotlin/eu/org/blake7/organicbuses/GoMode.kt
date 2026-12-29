@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -35,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.org.blake7.organicbuses.core.LatLon
 
 private val GoPanelBg = Color(0xFF10161D)
 private val GoHeroBg = Color(0xFF13241B)
@@ -48,11 +51,16 @@ internal fun GoModeOverlay(
     session: GoSession,
     destinationName: String,
     nowEpoch: Long,
+    userLocation: LatLon? = null,
+    userHeading: Float? = null,
     onClose: () -> Unit,
     onShare: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val status = remember(session, nowEpoch) { goStatus(session, nowEpoch, strings) }
+    val guidance = remember(status.phase, status.legIndex, userLocation, userHeading, session) {
+        userLocation?.let { goWalkGuidance(it, status, userHeading) }
+    }
     var alertMessage by remember(session) { mutableStateOf<String?>(null) }
     val notified = remember(session) { HashSet<String>() }
     val tripEndEpoch = remember(session, status.windows) {
@@ -99,6 +107,16 @@ internal fun GoModeOverlay(
                 val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
                 alertMessage = strings.goArrivedAt(name)
             }
+        }
+    }
+
+    val atStopTarget = guidance?.takeIf { it.target.isBoardingStop && it.distanceMeters <= 25.0 }?.target
+    LaunchedEffect(session, atStopTarget, status.legIndex) {
+        if (atStopTarget != null && notified.add("atstop-${status.legIndex}")) {
+            val name = atStopTarget.name.ifBlank { strings.goStopWord() }
+            val msg = strings.goAtStop(name)
+            alertMessage = msg
+            platformNotifyTripAlert(strings.goAtStopTitle(), msg)
         }
     }
 
@@ -230,6 +248,51 @@ internal fun GoModeOverlay(
                             )
                             Spacer(Modifier.width(3.dp))
                             Text(strings.liveLabel, color = Color(0xFF35C46B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                guidance?.let { g ->
+                    val stopName = g.target.name.ifBlank { strings.goStopWord() }
+                    val atStop = g.target.isBoardingStop && g.distanceMeters <= 25.0
+                    val instruction = g.relativeDegrees?.let { strings.goRelativeDirection(it) }
+                        ?: strings.goHeadCompass(g.bearingDegrees)
+                    Spacer(Modifier.size(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF16232D)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(58.dp).background(Color(0xFF0D141B), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.Navigation,
+                                contentDescription = strings.goArrowToStop(stopName),
+                                tint = Color(0xFF7FD4FF),
+                                modifier = Modifier.size(34.dp).rotate(g.arrowRotationDegrees),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (atStop) {
+                                    strings.goAtStop(stopName)
+                                } else {
+                                    strings.goWalkDistanceTarget(strings.walkDistance(g.distanceMeters), stopName)
+                                },
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                            Text(
+                                instruction,
+                                color = Color(0xFF9FE3B8),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
                         }
                     }
                 }

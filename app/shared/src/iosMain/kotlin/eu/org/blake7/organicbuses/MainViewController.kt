@@ -15,6 +15,7 @@ private const val KEY_SEPARATOR = "\u001F"
 class IosHostState {
     private val defaults = NSUserDefaults.standardUserDefaults
     var location by mutableStateOf<LatLon?>(null)
+    var heading by mutableStateOf<Float?>(null)
     var favorites by mutableStateOf(loadFavorites(defaults))
     var regionId by mutableStateOf(defaults.stringForKey("region"))
     var proxyEnabled by mutableStateOf(defaults.boolForKey("proxy_enabled"))
@@ -23,6 +24,10 @@ class IosHostState {
 
     fun updateLocation(latitude: Double, longitude: Double) {
         location = LatLon(latitude, longitude)
+    }
+
+    fun updateHeading(degrees: Double) {
+        if (degrees.isFinite() && degrees >= 0.0) heading = (degrees % 360.0).toFloat()
     }
 
     fun saveFavorites(value: Set<String>) {
@@ -77,6 +82,7 @@ private fun loadRegionKeys(defaults: NSUserDefaults): Map<String, String> {
 fun MainViewController(host: IosHostState) = ComposeUIViewController {
     App(
         userLocation = host.location,
+        userHeading = host.heading,
         initialFavorites = host.favorites,
         onFavoritesChanged = { host.saveFavorites(it) },
         initialRegionId = host.regionId,

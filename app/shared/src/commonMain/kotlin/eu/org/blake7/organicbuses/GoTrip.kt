@@ -15,6 +15,10 @@ internal data class UiLeg(
     val endHm: String,
     val durationMin: Int,
     val realTime: Boolean,
+    val fromLat: Double? = null,
+    val fromLon: Double? = null,
+    val toLat: Double? = null,
+    val toLon: Double? = null,
 )
 
 internal data class UiJourney(
