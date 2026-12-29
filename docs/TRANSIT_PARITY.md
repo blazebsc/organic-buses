@@ -25,18 +25,17 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
 | Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android App Links for `https://buses.blake7.eu.org` verified on emulator plus `organicbuses://`; iOS handles `organicbuses://` | Partial: Android/web links and custom schemes done; iOS universal links / AASA need Apple Team ID |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
-| Languages and accessibility | Multiple languages; platform accessibility | English + Spanish strings for home/sheet/map chrome, search, region picker, journey/route/stop panels, GO guidance, route crowding/fare/alerts labels and widget snapshots; localised accessibility labels for the sheet (no duplicate collapsed label), widget cards, map controls, search fields, clear-search buttons and favourite/unfavourite state | Done for visible UI strings and key accessibility labels (English/Spanish home, search, region picker, journey/route/stop panels, GO, alerts, crowds/fares, widgets, document titles and Wear OS); upstream network/feed error text is shown as received |
+| Languages and accessibility | Multiple languages; platform accessibility | English + Spanish strings for the entire visible UI (home/sheet/map, search, region picker, journey/route/stop, GO, alerts, crowds/fares, share, diagnostics, widgets); localised accessibility labels for sheet, search fields, clear buttons, map controls, widget cards and favourite state | Done for app-owned UI and controls; upstream network/feed error text shown as received |
 
 ## External blockers
 
 - **iOS distribution:** no App Store release planned; sideloaders/jailbroken users get an unsigned
   `.ipa` built with `scripts/build-ipa.sh`. Signing and installing on a stock device still require
   the user's own signing tool/account.
-- **Background push notifications / UnifiedPush:** Android has optional 15-minute background alert polling and ntfy-topic polling; full UnifiedPush distributor registration (Sunup/ntfy) is not implemented (needs a UnifiedPush connector and provider backend). Local notifications already cover open-app/polling paths.
-  Closed-app push needs OS push credentials (Apple APNs key/certificate from the Apple Developer
-  Program for iOS; Firebase/FCM service account for Android), a token registry and a backend/Worker
-  that monitors GTFS-RT and sends pushes. Sideloaded/jailbroken IPAs cannot rely on APNs without a
-  signed Apple entitlement; Android could add credential-free background polling later.
+- **Background push / UnifiedPush (out of scope):** local notifications cover open/polling paths;
+  Android offers optional 15-minute background alert polling and ntfy-topic polling. Full
+  UnifiedPush distributor registration (Sunup/ntfy) and iOS APNs push are out of scope without a
+  UnifiedPush connector/backend and Apple Developer Program credentials.
 - **iOS universal links / AASA (not planned without Apple Developer Program):** `organicbuses://`
   links and Android App Links are implemented; Apple universal links need an Apple Team ID in
   `apple-app-site-association` plus Associated Domains entitlement, so they are out of scope for the
@@ -47,5 +46,5 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 **Complete localisation and accessibility audit.** Android/iOS widgets, iOS GO Live Activities,
 Wear OS companion, native deep links and English/Spanish core strings are in place; remaining work
 is migrating the last English diagnostic strings and completing a full accessibility audit.
-watchOS is intentionally out of scope. Background push notifications while the app is closed
-require a push backend and credentials; iOS universal links require an Apple Team ID and AASA file.
+watchOS, full UnifiedPush/Sunup distributor registration, iOS closed-app APNs push and iOS
+universal links/AASA are intentionally out of scope.
