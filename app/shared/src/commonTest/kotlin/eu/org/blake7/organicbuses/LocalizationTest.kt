@@ -27,6 +27,9 @@ class LocalizationTest {
         assertEquals("Salir en 5 min", SpanishStrings.goLeaveIn(5))
         assertEquals("Viaja en 107", SpanishStrings.goRide("107"))
         assertEquals("Ride 107", EnglishStrings.goRide("107"))
+        assertEquals("No services running today in Cairns", EnglishStrings.noServicesToday("Cairns"))
+        assertEquals("No hay servicios hoy en Cairns", SpanishStrings.noServicesToday("Cairns"))
+        assertEquals("Mapa guardado sin conexión · 2 MB", SpanishStrings.mapSavedOffline("2 MB"))
     }
 
     @Test
@@ -51,7 +54,7 @@ class LocalizationTest {
                 strings.noOperatorsCity, strings.noRegionsCountry, strings.noRoutesTime,
                 strings.noRoutesNow, strings.noRoutesStops, strings.noServiceNow, strings.noUpcomingNearby,
                 strings.serviceAlert, strings.unknownEffect, strings.bikeShare, strings.goTripGuidance,
-                strings.goGetOffSoon, strings.goTimeToLeave, strings.goAlmostThere, strings.addFavourite, strings.removeFavourite,
+                strings.goGetOffSoon, strings.goTimeToLeave, strings.goAlmostThere, strings.addFavourite, strings.removeFavourite, strings.liveBuses, strings.liveBusesProxy, strings.liveBusesKey, strings.liveProxyAvailable, strings.liveKeyNeeded, strings.liveProxyDescription, strings.liveMapUnpublished, strings.offlineMapError, strings.savingOfflineDots,
                 strings.goTransfer, strings.goWalking, strings.goOnBoard, strings.goDone,
                 strings.goNextUp, strings.howBusy, strings.seats, strings.standing,
                 strings.packed, strings.thanksReporting, strings.fare, strings.serviceAlerts,

@@ -93,6 +93,15 @@ internal data class AppStrings(
     val goGetOffSoon: String,
     val goTimeToLeave: String,
     val goAlmostThere: String,
+    val liveBuses: String,
+    val liveBusesProxy: String,
+    val liveBusesKey: String,
+    val liveProxyAvailable: String,
+    val liveKeyNeeded: String,
+    val liveProxyDescription: String,
+    val liveMapUnpublished: String,
+    val offlineMapError: String,
+    val savingOfflineDots: String,
     val addFavourite: String,
     val removeFavourite: String,
 ) {
@@ -146,6 +155,11 @@ internal data class AppStrings(
     fun goArriving(name: String): String = if (isSpanish) "Estás llegando a $name" else "You are arriving at $name"
     fun goArrivedAt(name: String): String = if (isSpanish) "Has llegado a $name" else "You have arrived at $name"
     fun arriveAt(hm: String): String = if (isSpanish) "Llegar $hm" else "Arrive $hm"
+    fun noServicesToday(name: String): String = if (isSpanish) "No hay servicios hoy en $name" else "No services running today in $name"
+    fun couldNotLoad(name: String): String = if (isSpanish) "No se pudo cargar $name" else "Could not load $name"
+    fun mapSavedOffline(size: String): String = if (isSpanish) "Mapa guardado sin conexión · $size" else "Map saved offline · $size"
+    fun savingOfflineProgress(percent: Int): String =
+        if (isSpanish) "Guardando mapa sin conexión · $percent%" else "Saving map for offline use · $percent%"
 }
 
 internal val EnglishStrings = AppStrings(
@@ -239,6 +253,15 @@ internal val EnglishStrings = AppStrings(
     goGetOffSoon = "Get off soon",
     goTimeToLeave = "Time to leave",
     goAlmostThere = "Almost there",
+    liveBuses = "Live buses · timetables",
+    liveBusesProxy = "Live buses via proxy · timetables",
+    liveBusesKey = "Live buses need API key · timetables",
+    liveProxyAvailable = "Live proxy available · timetables",
+    liveKeyNeeded = "Live buses here need a free API key",
+    liveProxyDescription = "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
+    liveMapUnpublished = "Live vehicle map not published here · trip planner uses realtime where available",
+    offlineMapError = "Offline map: ",
+    savingOfflineDots = "Saving map for offline use…",
     addFavourite = "Add favourite",
     removeFavourite = "Remove favourite",
 )
@@ -334,6 +357,15 @@ internal val SpanishStrings = AppStrings(
     goGetOffSoon = "Bájate pronto",
     goTimeToLeave = "Es hora de salir",
     goAlmostThere = "Casi llegas",
+    liveBuses = "Autobuses en vivo · horarios",
+    liveBusesProxy = "Autobuses en vivo vía proxy · horarios",
+    liveBusesKey = "Autobuses en vivo requieren clave API · horarios",
+    liveProxyAvailable = "Proxy en vivo disponible · horarios",
+    liveKeyNeeded = "Los autobuses en vivo aquí requieren una clave API gratuita",
+    liveProxyDescription = "Worker de Cloudflare para autobuses en vivo en Auckland, Wellington y Christchurch",
+    liveMapUnpublished = "Mapa de vehículos en vivo no publicado aquí · el planificador usa tiempo real cuando está disponible",
+    offlineMapError = "Mapa sin conexión: ",
+    savingOfflineDots = "Guardando mapa para uso sin conexión…",
     addFavourite = "Añadir a favoritos",
     removeFavourite = "Quitar de favoritos",
 )

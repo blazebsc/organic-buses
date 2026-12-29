@@ -510,8 +510,8 @@ fun App(
                         val span = max(maxLon - minLon, (maxLat - minLat) * 1.6).coerceAtLeast(0.002)
                         regionFitZoom = (ln(360.0 / span) / ln(2.0) - 0.6).coerceIn(7.5, 14.0)
                     }
-                    if (data.trips.isEmpty()) error = "No services running today in ${region.shortName}"
-                }.onFailure { error = it.message ?: "Could not load ${region.name}" }
+                    if (data.trips.isEmpty()) error = strings.noServicesToday(region.shortName)
+                }.onFailure { error = it.message ?: strings.couldNotLoad(region.name) }
             }
             loading = false
         }
@@ -1636,7 +1636,7 @@ private fun RegionPickerOverlay(
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(LocalAppStrings.current.liveProxy, color = Color.White, fontWeight = FontWeight.Bold)
                         Text(
-                            "Cloudflare Worker for live bus dots in Auckland, Wellington and Christchurch",
+                            LocalAppStrings.current.liveProxyDescription,
                             color = Color(0xFF7A8A99),
                             fontSize = 12.sp,
                         )
@@ -1806,10 +1806,10 @@ private fun RegionPickerRow(
             val keyedCapable = r.keyLiveVehicleUrl != null
             val liveNow = r.live || (proxyCapable && proxyEnabled)
             val status = when {
-                r.live -> "Live buses · timetables"
-                keyedCapable -> "Live buses need API key · timetables"
-                proxyCapable && proxyEnabled -> "Live buses via proxy · timetables"
-                proxyCapable -> "Live proxy available · timetables"
+                r.live -> LocalAppStrings.current.liveBuses
+                keyedCapable -> LocalAppStrings.current.liveBusesKey
+                proxyCapable && proxyEnabled -> LocalAppStrings.current.liveBusesProxy
+                proxyCapable -> LocalAppStrings.current.liveProxyAvailable
                 else -> LocalAppStrings.current.timetablesOnly
             }
             Text(
@@ -1991,7 +1991,7 @@ private fun HomePanel(
                 )
                 if (scheduledOnly) {
                     Text(
-                        "Live vehicle map not published here · trip planner uses realtime where available",
+                        LocalAppStrings.current.liveMapUnpublished,
                         color = Color(0xFFE0A85C),
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -2002,10 +2002,10 @@ private fun HomePanel(
                 val status = offlineMapStatus
                 Text(
                     when {
-                        status.error != null -> "Offline map: ${status.error}"
-                        status.complete -> "Map saved offline · ${formatBytes(status.downloadedBytes)}"
-                        status.percent != null -> "Saving map for offline use · ${status.percent}%"
-                        else -> "Saving map for offline use…"
+                        status.error != null -> LocalAppStrings.current.offlineMapError + status.error
+                        status.complete -> LocalAppStrings.current.mapSavedOffline(formatBytes(status.downloadedBytes))
+                        status.percent != null -> LocalAppStrings.current.savingOfflineProgress(status.percent!!)
+                        else -> LocalAppStrings.current.savingOfflineDots
                     },
                     color = when {
                         status.error != null -> Color(0xFFEF9A9A)
@@ -2092,7 +2092,7 @@ private fun HomePanel(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Live buses here need a free API key", color = Color(0xFF9CD8FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(LocalAppStrings.current.liveKeyNeeded, color = Color(0xFF9CD8FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     if (keyInfo.isNotBlank()) {
                         Text(keyInfo, color = Muted, fontSize = 10.sp, maxLines = 2)
                     }
