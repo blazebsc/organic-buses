@@ -39,7 +39,7 @@ class NotificationSettingsActivity : Activity() {
         val modes = listOf(
             "off" to "Off (alerts while app is open)",
             "background" to "Run in background (poll alerts every 15 min)",
-            "ntfy" to "ntfy topic (Sunup/UnifiedPush or ntfy.sh)",
+            "ntfy" to "ntfy topic (ntfy.sh or self-hosted)",
         )
         val group = RadioGroup(this)
         val current = prefs.getString("mode", "off")
