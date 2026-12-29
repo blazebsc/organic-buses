@@ -35,6 +35,10 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 - **iOS distribution:** no App Store release planned; sideloaders/jailbroken users get an unsigned
   `.ipa` built with `scripts/build-ipa.sh`. Signing and installing on a stock device still require
   the user's own signing tool/account.
+- **Background push notifications:** closed-app disruption/alerts push needs APNs/FCM credentials
+  and a backend sender; local notifications are implemented for the open-app/polling paths.
+- **iOS universal links / AASA:** requires an Apple Developer Team ID and `apple-app-site-association`
+  hosting; Android App Links and `organicbuses://` custom-scheme deep links are implemented.
 
 ## Next achievable gap
 
