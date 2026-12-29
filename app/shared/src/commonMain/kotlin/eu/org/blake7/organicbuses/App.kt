@@ -1497,6 +1497,7 @@ private fun RegionPickerOverlay(
     onClose: () -> Unit,
     onPick: (TransitRegion) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
     var selectedCountry by remember { mutableStateOf<String?>(null) }
     var selectedPlace by remember { mutableStateOf<String?>(null) }
@@ -1666,13 +1667,19 @@ private fun RegionPickerOverlay(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .semantics { contentDescription = strings.searchRegions },
                 singleLine = true,
                 placeholder = { Text(LocalAppStrings.current.searchCityRegionCountry, color = Color(0xFF8FA0AE)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF8FA0AE)) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
-                        IconButton(onClick = { query = "" }) {
+                        IconButton(
+                            onClick = { query = "" },
+                            modifier = Modifier.semantics {
+                                contentDescription = strings.clearSearch
+                            },
+                        ) {
                             Text("✕", color = Color(0xFF8FA0AE), fontSize = 16.sp)
                         }
                     }
@@ -1956,6 +1963,7 @@ private fun HomePanel(
     collapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var showInactive by remember { mutableStateOf(false) }
     var showBikes by remember(bikeNetworkName) { mutableStateOf(false) }
     var keyInput by remember(keyedLiveUrl) { mutableStateOf("") }
@@ -2096,7 +2104,8 @@ private fun HomePanel(
                         OutlinedTextField(
                             value = keyInput,
                             onValueChange = { keyInput = it },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f)
+                                .semantics { contentDescription = strings.pasteApiKey },
                             singleLine = true,
                             placeholder = { Text(LocalAppStrings.current.pasteApiKey, color = Color(0xFF8FA0AE), fontSize = 13.sp) },
                             colors = OutlinedTextFieldDefaults.colors(
@@ -3112,6 +3121,7 @@ private fun SearchOverlay(
     onRoute: (Route) -> Unit,
     onDestination: (Stop) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
     var pickingOrigin by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -3179,7 +3189,14 @@ private fun SearchOverlay(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                        .semantics {
+                            contentDescription = if (pickingOrigin) {
+                                strings.searchStartStop
+                            } else {
+                                strings.whereTo
+                            }
+                        },
                     placeholder = {
                         Text(
                             if (pickingOrigin) LocalAppStrings.current.searchStartStop else LocalAppStrings.current.whereTo,
