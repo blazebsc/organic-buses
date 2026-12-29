@@ -56,5 +56,5 @@ universal links/AASA are intentionally out of scope.
 
 ## Verification notes
 
-- Android alert delivery settings UI, 15-minute background polling (JobScheduler) and ntfy-topic polling compile and are UI reachable; end-to-end notification delivery is still awaiting a connected test device (the phone disconnected before the forced-job `cmd jobscheduler run` test).
+- Android alert delivery runtime-verified on RFCW80JVHKP: mock `/alerts` via `adb reverse` + forced JobScheduler job delivered `Test alert route 107`; mock ntfy topic delivered `ntfy test alert`; UnifiedPush connector/service compiles and is selectable in Alert settings (delivery still requires a UnifiedPush distributor app + push backend).
 - Unsigned IPA is built and inspected on Linux; stock-device installation still requires sideload signing.

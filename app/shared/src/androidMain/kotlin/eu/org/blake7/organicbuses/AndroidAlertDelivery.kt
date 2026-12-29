@@ -83,6 +83,7 @@ private fun syncAndroidAlertJob(context: Context) {
 class AlertDeliveryJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val context = applicationContext
+        TripAlertNotifier.init(context)
         Thread {
             try {
                 val prefs = context.getSharedPreferences(ALERT_DELIVERY_PREFS, Context.MODE_PRIVATE)
@@ -90,7 +91,8 @@ class AlertDeliveryJobService : JobService() {
                     "background" -> pollAlerts(context, prefs)
                     "ntfy" -> pollNtfy(context, prefs)
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                android.util.Log.e("AlertDelivery", "poll failed", t)
             } finally {
                 jobFinished(params, false)
             }
