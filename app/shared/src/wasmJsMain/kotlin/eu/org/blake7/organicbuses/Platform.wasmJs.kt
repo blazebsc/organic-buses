@@ -37,3 +37,7 @@ actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: 
 actual fun platformLanguageTag(): String? = null
 
 actual fun platformUpdateTripLiveActivity(title: String, detail: String, destination: String, endsAtEpoch: Long, active: Boolean) = Unit
+
+actual fun platformHasNotificationSettings(): Boolean = false
+
+actual fun platformUpdateAlertDeliveryConfig(alertsUrl: String?, favoriteRouteIds: Set<String>, favoriteStopIds: Set<String>) = Unit

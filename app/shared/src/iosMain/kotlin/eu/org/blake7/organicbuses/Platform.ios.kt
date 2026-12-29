@@ -177,3 +177,7 @@ actual fun platformUpdateTripLiveActivity(
         info,
     )
 }
+
+actual fun platformHasNotificationSettings(): Boolean = false
+
+actual fun platformUpdateAlertDeliveryConfig(alertsUrl: String?, favoriteRouteIds: Set<String>, favoriteStopIds: Set<String>) = Unit

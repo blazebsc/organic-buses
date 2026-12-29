@@ -43,7 +43,7 @@ class LocalizationTest {
     fun allLocalizedFieldsAreNonBlank() {
         for (strings in listOf(EnglishStrings, SpanishStrings)) {
             val fields = listOf(
-                strings.whereTo, strings.searchStopsRoutes, strings.clearSearch, strings.mapStyle, strings.recenterMap,
+                strings.whereTo, strings.searchStopsRoutes, strings.clearSearch, strings.alertsButton, strings.mapStyle, strings.recenterMap,
                 strings.nearbyStopsFollow, strings.pinned, strings.showNearbyLines, strings.hidePanelForMap,
                 strings.favourite, strings.stop, strings.startTripGo, strings.share, strings.endTrip,
                 strings.searchStartStop, strings.pinnedDepartures, strings.nearbyDepartures,

@@ -55,6 +55,12 @@ expect fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: 
 /** Current device language tag (e.g. en-NZ, es-ES), if available. */
 expect fun platformLanguageTag(): String?
 
+/** True where notification delivery settings (background polling / UnifiedPush / ntfy) are available. */
+expect fun platformHasNotificationSettings(): Boolean
+
+/** Publish the current alerts URL and favourites for Android background alert delivery. */
+expect fun platformUpdateAlertDeliveryConfig(alertsUrl: String?, favoriteRouteIds: Set<String>, favoriteStopIds: Set<String>)
+
 /** Update or clear the OS live activity shown during GO guidance. */
 expect fun platformUpdateTripLiveActivity(
     title: String,

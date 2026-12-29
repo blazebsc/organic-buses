@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".OrganicBusesApp"
@@ -35,6 +36,13 @@
                 <data android:scheme="organicbuses" />
             </intent-filter>
         </activity>
+        <service
+            android:name="eu.org.blake7.organicbuses.AlertDeliveryJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true" />
+        <activity
+            android:name=".NotificationSettingsActivity"
+            android:exported="false" />
         <receiver
             android:name=".OrganicBusesWidgetProvider"
             android:exported="false"

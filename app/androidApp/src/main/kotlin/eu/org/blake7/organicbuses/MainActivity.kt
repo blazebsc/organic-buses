@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putBoolean("proxy_enabled", en).putString("proxy_url", url).apply()
                 },
                 cacheDir = cacheDir.absolutePath,
+                onOpenNotificationSettings = {
+                    startActivity(Intent(this, NotificationSettingsActivity::class.java))
+                },
             )
         }
     }

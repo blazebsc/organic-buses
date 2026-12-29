@@ -300,6 +300,7 @@ fun App(
     initialRegionKeys: Map<String, String> = emptyMap(),
     onRegionKeyChanged: (String, String) -> Unit = { _, _ -> },
     cacheDir: String? = null,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -545,6 +546,14 @@ fun App(
                 }
                 pendingDestinationId = null
             }
+        }
+
+        LaunchedEffect(currentLiveAlertsUrl, favorites) {
+            platformUpdateAlertDeliveryConfig(
+                currentLiveAlertsUrl,
+                routeFavoriteIds(favorites),
+                stopFavoriteIds(favorites),
+            )
         }
 
         LaunchedEffect(regionId, selectedRouteId, selectedStopId, destinationStopId, sharedTripToken) {
@@ -1195,6 +1204,15 @@ fun App(
                     Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
                         IconButton(onClick = { dark = !dark }) {
                             Icon(Icons.Filled.Layers, contentDescription = LocalAppStrings.current.mapStyle, tint = Color.White)
+                        }
+                    }
+                    if (platformHasNotificationSettings()) {
+                        Surface(color = Color(0xCC0B0F14), shape = RoundedCornerShape(50)) {
+                            Box(
+                                Modifier.clickable { onOpenNotificationSettings() }.padding(horizontal = 11.dp, vertical = 10.dp),
+                            ) {
+                                Text(LocalAppStrings.current.alertsButton, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
                         }
                     }
                     if (webInstallAvailable) {
