@@ -151,6 +151,15 @@ actual fun platformUpdateWidgetSnapshot(title: String, subtitle: String, lines: 
     defaults.setObject(lines.joinToString("\n"), "lines")
     defaults.synchronize()
     NSNotificationCenter.defaultCenter.postNotificationName(WIDGET_RELOAD_NOTIFICATION, null)
+    NSNotificationCenter.defaultCenter.postNotificationName(
+        "OrganicBusesWatchSnapshot",
+        null,
+        mapOf<Any?, Any?>(
+            "title" to title,
+            "subtitle" to subtitle,
+            "lines" to lines.joinToString("\n"),
+        ),
+    )
 }
 
 actual fun platformLanguageTag(): String? = (NSUserDefaults.standardUserDefaults.objectForKey("AppleLanguages") as? List<*>)?.firstOrNull() as? String
