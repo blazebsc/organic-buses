@@ -22,7 +22,7 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 | Crowding / occupancy | Yes | Crowdsourced Seats / Standing / Packed reports stored in Worker KV (45-minute window) | Done (crowdsourced); agency occupancy feeds not ingested |
 | Offline maps and schedules | Partial | Native MapLibre offline packs on Android/desktop/iOS; PWA shell, map and feed caches on web; cached world catalog | Done for maps/timetables; trip planning still needs network |
 | Accounts and cross-device sync | Optional account sync | No accounts, no tracking; favourites/preferences stored on-device | Intentional privacy trade-off; no cross-device sync |
-| Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Android app widget and iOS WidgetKit widget (small/medium) read the shared pinned/nearby snapshot; iOS GO Live Activity shows current leg and countdown; Wear OS companion app receives the phone snapshot over the Wear Data Layer API | Partial: Android + iOS widgets, iOS GO Live Activity and Wear OS companion done; watchOS app not implemented |
+| Home-screen widgets / Live Activities / watch apps | Yes, on supported platforms | Android app widget and iOS WidgetKit widget (small/medium) read the shared pinned/nearby snapshot; iOS GO Live Activity shows current leg and countdown; Wear OS companion app receives the phone snapshot over the Wear Data Layer API | Partial: Android + iOS widgets, iOS GO Live Activity and Wear OS companion done; watchOS intentionally not implemented |
 | Live trip sharing / share ETA with friends | Yes | Share trip link from trip steps or GO encodes the selected itinerary into a web link that restores the trip detail; native share sheets on Android/iOS and browser share/clipboard fallback | Done (share link opens the web app) |
 | Deep links / web app | Yes (web + app links) | Installable PWA, shareable `?region=&route=&stop=&dest=&trip=` links; Android App Links for `https://buses.blake7.eu.org` verified on emulator plus `organicbuses://`; iOS handles `organicbuses://` | Partial: Android/web links and custom schemes done; iOS universal links / AASA need Apple Team ID |
 | Keyed agency feeds without server-stored user keys | Yes (account-based in some regions) | Optional per-region keys stored on-device and passed through the Worker | Done |
@@ -35,13 +35,11 @@ features of the Transit app; some capabilities vary by city, agency feed and reg
 - **iOS distribution:** no App Store release planned; sideloaders/jailbroken users get an unsigned
   `.ipa` built with `scripts/build-ipa.sh`. Signing and installing on a stock device still require
   the user's own signing tool/account.
-- **watchOS companion:** the watchOS SDK is present but no watchOS simulator runtime is installed in
-  this Linux toolchain, so a watchOS app target cannot be run/verified here yet.
 
 ## Next achievable gap
 
-**watch apps and complete localisation/accessibility.** iOS GO Live Activities, home widgets,
-native deep links and English/Spanish core strings are in place; the next widget extension is a
-watchOS companion, followed by migrating the remaining English UI strings and completing a
-full accessibility audit. Background push notifications while the app is closed require a push
-backend and credentials; iOS universal links require an Apple Team ID and AASA file.
+**Complete localisation and accessibility audit.** Android/iOS widgets, iOS GO Live Activities,
+Wear OS companion, native deep links and English/Spanish core strings are in place; remaining work
+is migrating the last English diagnostic strings and completing a full accessibility audit.
+watchOS is intentionally out of scope. Background push notifications while the app is closed
+require a push backend and credentials; iOS universal links require an Apple Team ID and AASA file.
