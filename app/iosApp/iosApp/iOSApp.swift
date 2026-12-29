@@ -14,9 +14,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if #available(iOS 16.1, *) {
             TripLiveActivityController.shared.start()
         }
-        if #available(iOS 16.1, *) {
-            WatchSnapshotSender.shared.start()
-        }
         return true
     }
 

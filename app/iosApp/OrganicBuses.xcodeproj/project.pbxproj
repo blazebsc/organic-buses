@@ -7,13 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0BB42223AFD59258D437C237 /* OrganicBusesWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 95303BB126126E89D8A14940 /* OrganicBusesWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1997142A5F6337D3E17FFE2B /* OrganicBusesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1BBEA748C80FD567808C4BD /* OrganicBusesWidget.swift */; };
 		1ABA18DE8BE39ED778E5E3C4 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD85DD7A968A6D7CE6AF1110 /* iOSApp.swift */; };
-		325E0769472CBA86B251F60A /* OrganicBusesWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DA1D8B38815B6DAAF7A6420 /* OrganicBusesWatchApp.swift */; };
 		934CD9028EF57472345CC0F1 /* LiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5361AF5D30C21B5ECFC2F771 /* LiveActivityController.swift */; };
 		B58CB056463EDE98BF07A90C /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E321BB0F62BAAC796235372 /* ContentView.swift */; };
-		BA39670663B5904CE56DDAE5 /* WatchSnapshotSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5149EECA86B312A13B3E1A8A /* WatchSnapshotSender.swift */; };
 		C52C1BC687E7F066426BA057 /* OrganicBusesTripAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268CBF2BD565E07D6797B87 /* OrganicBusesTripAttributes.swift */; };
 		C8650671384F7751DE9CFF8C /* OrganicBusesTripAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268CBF2BD565E07D6797B87 /* OrganicBusesTripAttributes.swift */; };
 		F34196EC7F1E8A79973DE24E /* OrganicBusesWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CE7B49BF8F6C782C4A37721E /* OrganicBusesWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -26,13 +23,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 54D105D8B96F29C71B13D641;
 			remoteInfo = OrganicBusesWidgetExtension;
-		};
-		C820E8AF9B5D3B0501CAB96D /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = F6816BBF11248B7FCC0378E5 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = C5914A17AE7ECB64730BE488;
-			remoteInfo = OrganicBusesWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -48,28 +38,13 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E8107543D665EFDDF8A0A133 /* Embed Watch Content */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
-			dstSubfolderSpec = 16;
-			files = (
-				0BB42223AFD59258D437C237 /* OrganicBusesWatch.app in Embed Watch Content */,
-			);
-			name = "Embed Watch Content";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0E321BB0F62BAAC796235372 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		111D0FFDDB69BA77ED59C980 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		1DA1D8B38815B6DAAF7A6420 /* OrganicBusesWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganicBusesWatchApp.swift; sourceTree = "<group>"; };
 		41CD3FA27D3CE87A30FB8E1D /* OrganicBuses.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OrganicBuses.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		5149EECA86B312A13B3E1A8A /* WatchSnapshotSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSnapshotSender.swift; sourceTree = "<group>"; };
 		5361AF5D30C21B5ECFC2F771 /* LiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityController.swift; sourceTree = "<group>"; };
 		7BB08B141BC815D23D4E59B2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		95303BB126126E89D8A14940 /* OrganicBusesWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OrganicBusesWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		971776C842D8C8568114D4D9 /* OrganicBusesWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OrganicBusesWidget.entitlements; sourceTree = "<group>"; };
 		AD85DD7A968A6D7CE6AF1110 /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
 		B53187F7B649F5DE49F92042 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -84,7 +59,6 @@
 			isa = PBXGroup;
 			children = (
 				41CD3FA27D3CE87A30FB8E1D /* OrganicBuses.app */,
-				95303BB126126E89D8A14940 /* OrganicBusesWatch.app */,
 				CE7B49BF8F6C782C4A37721E /* OrganicBusesWidgetExtension.appex */,
 			);
 			name = Products;
@@ -106,7 +80,6 @@
 				AD85DD7A968A6D7CE6AF1110 /* iOSApp.swift */,
 				5361AF5D30C21B5ECFC2F771 /* LiveActivityController.swift */,
 				C1E89F622E61C79FCD468C15 /* OrganicBuses.entitlements */,
-				5149EECA86B312A13B3E1A8A /* WatchSnapshotSender.swift */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -126,19 +99,9 @@
 			children = (
 				DF02AD8AC3B9537396C1AE80 /* iosApp */,
 				75F70E98A2F08DDA1A6FE392 /* Shared */,
-				F793893952AACC1C35103EB7 /* WatchApp */,
 				E70360624F5CA0717F1D0070 /* Widget */,
 				289A8A378FCE846A25A888B8 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		F793893952AACC1C35103EB7 /* WatchApp */ = {
-			isa = PBXGroup;
-			children = (
-				111D0FFDDB69BA77ED59C980 /* Info.plist */,
-				1DA1D8B38815B6DAAF7A6420 /* OrganicBusesWatchApp.swift */,
-			);
-			path = WatchApp;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -151,13 +114,11 @@
 				5EBB0568A7A4643B53BB6D6E /* Compile Kotlin Framework */,
 				93DEAF603BCB1B4ED2169939 /* Sources */,
 				24DDC523D47AF686E56C9AAF /* Embed Foundation Extensions */,
-				E8107543D665EFDDF8A0A133 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				7967318DF9559B7435DBE957 /* PBXTargetDependency */,
-				5212F15B38BC6B06375BF7AB /* PBXTargetDependency */,
 			);
 			name = OrganicBuses;
 			packageProductDependencies = (
@@ -182,23 +143,6 @@
 			productName = OrganicBusesWidgetExtension;
 			productReference = CE7B49BF8F6C782C4A37721E /* OrganicBusesWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
-		};
-		C5914A17AE7ECB64730BE488 /* OrganicBusesWatch */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = A84A162C68DBB614814C4535 /* Build configuration list for PBXNativeTarget "OrganicBusesWatch" */;
-			buildPhases = (
-				7CC80EE8E87FCB238D74A8CD /* Sources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = OrganicBusesWatch;
-			packageProductDependencies = (
-			);
-			productName = OrganicBusesWatch;
-			productReference = 95303BB126126E89D8A14940 /* OrganicBusesWatch.app */;
-			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
@@ -227,7 +171,6 @@
 			targets = (
 				51B4268C0B7D28FB4E7E32DE /* OrganicBuses */,
 				54D105D8B96F29C71B13D641 /* OrganicBusesWidgetExtension */,
-				C5914A17AE7ECB64730BE488 /* OrganicBusesWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -255,14 +198,6 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		7CC80EE8E87FCB238D74A8CD /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				325E0769472CBA86B251F60A /* OrganicBusesWatchApp.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		93DEAF603BCB1B4ED2169939 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -270,7 +205,6 @@
 				B58CB056463EDE98BF07A90C /* ContentView.swift in Sources */,
 				934CD9028EF57472345CC0F1 /* LiveActivityController.swift in Sources */,
 				C52C1BC687E7F066426BA057 /* OrganicBusesTripAttributes.swift in Sources */,
-				BA39670663B5904CE56DDAE5 /* WatchSnapshotSender.swift in Sources */,
 				1ABA18DE8BE39ED778E5E3C4 /* iOSApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -287,11 +221,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		5212F15B38BC6B06375BF7AB /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = C5914A17AE7ECB64730BE488 /* OrganicBusesWatch */;
-			targetProxy = C820E8AF9B5D3B0501CAB96D /* PBXContainerItemProxy */;
-		};
 		7967318DF9559B7435DBE957 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 54D105D8B96F29C71B13D641 /* OrganicBusesWidgetExtension */;
@@ -300,20 +229,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		3EBCB69DE6D4BD299DAC5555 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = WatchApp/Info.plist;
-				PRODUCT_BUNDLE_IDENTIFIER = eu.org.blake7.organicbuses.watch;
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 9.0;
-			};
-			name = Debug;
-		};
 		4647CD31905678A8A691D8B0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -383,6 +298,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = eu.org.blake7.organicbuses;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -486,20 +402,6 @@
 			};
 			name = Release;
 		};
-		DFFCBBEFD8692A6BF211EA17 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = WatchApp/Info.plist;
-				PRODUCT_BUNDLE_IDENTIFIER = eu.org.blake7.organicbuses.watch;
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 9.0;
-			};
-			name = Release;
-		};
 		E206692E3F4DCAC66E0BED7D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -557,6 +459,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = eu.org.blake7.organicbuses;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -589,15 +492,6 @@
 			buildConfigurations = (
 				E206692E3F4DCAC66E0BED7D /* Debug */,
 				5E03C95E1D490EA6D7B1D29D /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
-		};
-		A84A162C68DBB614814C4535 /* Build configuration list for PBXNativeTarget "OrganicBusesWatch" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				3EBCB69DE6D4BD299DAC5555 /* Debug */,
-				DFFCBBEFD8692A6BF211EA17 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

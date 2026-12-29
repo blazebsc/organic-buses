@@ -17,8 +17,6 @@ targets:
     dependencies:
       - target: OrganicBusesWidgetExtension
         embed: true
-      - target: OrganicBusesWatch
-        embed: true
     info:
       path: iosApp/Info.plist
       properties:
@@ -89,21 +87,3 @@ targets:
           - "$(inherited)"
           - "@executable_path/Frameworks"
           - "@executable_path/../../Frameworks"
-  OrganicBusesWatch:
-    type: application
-    platform: watchOS
-    sources:
-      - path: WatchApp
-    info:
-      path: WatchApp/Info.plist
-      properties:
-        CFBundleDisplayName: Organic Buses
-        WKApplication: true
-        WKWatchOnly: true
-        WKCompanionAppBundleIdentifier: eu.org.blake7.organicbuses
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: eu.org.blake7.organicbuses.watch
-        WATCHOS_DEPLOYMENT_TARGET: "9.0"
-        GENERATE_INFOPLIST_FILE: NO
