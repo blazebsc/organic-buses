@@ -102,6 +102,11 @@ internal data class AppStrings(
     val liveMapUnpublished: String,
     val offlineMapError: String,
     val savingOfflineDots: String,
+    val couldNotReachHorizons: String,
+    val nearCityCentre: String,
+    val shareTripLink: String,
+    val dueLive: String,
+    val minutesLive: String,
     val addFavourite: String,
     val removeFavourite: String,
 ) {
@@ -165,6 +170,32 @@ internal data class AppStrings(
     fun goNowUpper(): String = if (isSpanish) "AHORA" else "NOW"
     fun goStartWord(): String = if (isSpanish) "Inicio" else "Start"
     fun goToPlace(name: String): String = if (isSpanish) "a $name" else "to $name"
+    fun fromLabel(name: String): String = if (isSpanish) "Desde: $name" else "From: $name"
+    fun noRegionsMatch(query: String): String = if (isSpanish) "No hay regiones para \"$query\"" else "No regions match \"$query\""
+    fun crowdingLine(label: String, reports: Int): String =
+        if (isSpanish) "Ocupación: $label · $reports recientes" else "Crowding: $label · $reports recent"
+    fun reminderSet(hm: String): String = if (isSpanish) "Recordatorio activado · sale $hm" else "Reminder set · departs $hm"
+    fun remindNow(hm: String): String = if (isSpanish) "Recordar ahora · sale $hm" else "Remind me now · departs $hm"
+    fun remindBefore(hm: String): String = if (isSpanish) "Recordarme 5 min antes · sale $hm" else "Remind me 5 min before · departs $hm"
+    fun timeToLeaveFor(destination: String): String = if (isSpanish) "Hora de salir para $destination" else "Time to leave for $destination"
+    fun tripDepartsAt(hm: String): String =
+        if (isSpanish) "Tu viaje sale a las $hm. Abre Organic Buses para iniciar GO." else "Your trip departs at $hm. Open Organic Buses to start GO."
+    fun viewAllAlerts(count: Int): String = if (isSpanish) "Ver las $count alertas" else "View all $count alerts"
+    fun modeLabel(label: String): String {
+        if (!isSpanish) return label
+        return when (label) {
+            "Bus" -> "Autobús"
+            "Tram" -> "Tranvía"
+            "Metro" -> "Metro"
+            "Train" -> "Tren"
+            "Rail" -> "Ferrocarril"
+            "Ferry" -> "Ferri"
+            "Cable tram" -> "Tranvía aéreo"
+            "Funicular" -> "Funicular"
+            "Other" -> "Otro"
+            else -> label
+        }
+    }
 }
 
 internal val EnglishStrings = AppStrings(
@@ -267,6 +298,11 @@ internal val EnglishStrings = AppStrings(
     liveMapUnpublished = "Live vehicle map not published here · trip planner uses realtime where available",
     offlineMapError = "Offline map: ",
     savingOfflineDots = "Saving map for offline use…",
+    couldNotReachHorizons = "Could not reach horizons.dynamis.live",
+    nearCityCentre = "Near Palmerston North city centre",
+    shareTripLink = "Share trip link",
+    dueLive = "due · live",
+    minutesLive = "minutes · live",
     addFavourite = "Add favourite",
     removeFavourite = "Remove favourite",
 )
@@ -371,6 +407,11 @@ internal val SpanishStrings = AppStrings(
     liveMapUnpublished = "Mapa de vehículos en vivo no publicado aquí · el planificador usa tiempo real cuando está disponible",
     offlineMapError = "Mapa sin conexión: ",
     savingOfflineDots = "Guardando mapa para uso sin conexión…",
+    couldNotReachHorizons = "No se pudo conectar con horizons.dynamis.live",
+    nearCityCentre = "Cerca del centro de Palmerston North",
+    shareTripLink = "Compartir enlace del viaje",
+    dueLive = "ya · en vivo",
+    minutesLive = "minutos · en vivo",
     addFavourite = "Añadir a favoritos",
     removeFavourite = "Quitar de favoritos",
 )

@@ -480,7 +480,7 @@ fun App(
                     stops = s
                     trips = t
                     routes = r
-                }.onFailure { error = it.message ?: "Could not reach horizons.dynamis.live" }
+                }.onFailure { error = it.message ?: strings.couldNotReachHorizons }
             } else {
                 runCatching {
                     val cacheKey = if (isOtagoCity(region.id)) "newzealand-otago-feed" else region.id
@@ -660,7 +660,7 @@ fun App(
         }
         val referenceLabel = when {
             useUser -> LocalAppStrings.current.nearYou
-            regionId == NzRegions.HORIZONS_ID -> "Near Palmerston North city centre"
+            regionId == NzRegions.HORIZONS_ID -> strings.nearCityCentre
             else -> LocalAppStrings.current.near(currentRegion.shortName)
         }
         LaunchedEffect(regionId, reference.lat, reference.lon) {
@@ -1697,7 +1697,7 @@ private fun RegionPickerOverlay(
                         if (rankedRegions.isEmpty()) {
                             item {
                                 Text(
-                                    "No regions match \"$query\"",
+                                    LocalAppStrings.current.noRegionsMatch(query),
                                     color = Muted,
                                     modifier = Modifier.fillMaxWidth().padding(20.dp),
                                 )
@@ -2042,7 +2042,7 @@ private fun HomePanel(
                                 RouteBadge(route)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    route.longName.ifBlank { routeModeLabel(route.routeType) },
+                                    route.longName.ifBlank { LocalAppStrings.current.modeLabel(routeModeLabel(route.routeType)) },
                                     color = Color(0xFFD7DEE5),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -2168,7 +2168,7 @@ private fun HomePanel(
                         }
                     }
                     Text(
-                        if (alerts.size > 1) "View all ${alerts.size} alerts"
+                        if (alerts.size > 1) LocalAppStrings.current.viewAllAlerts(alerts.size)
                         else LocalAppStrings.current.tapToViewAlert,
                         color = Color(0xFFFFC107),
                         fontSize = 11.sp,
@@ -2365,7 +2365,7 @@ private fun NearbyRow(
                     Spacer(Modifier.width(8.dp))
                     ModeIcon(dep.route.routeType, bright, Modifier.size(20.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(routeModeLabel(dep.route.routeType), color = bright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(LocalAppStrings.current.modeLabel(routeModeLabel(dep.route.routeType)), color = bright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Text("→ ${dep.headsign}", color = bright, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -2405,9 +2405,9 @@ private fun NearbyRow(
             }
             Text(
                 when {
-                    dep.minsUntil <= 0 && dep.live -> "due · live"
+                    dep.minsUntil <= 0 && dep.live -> LocalAppStrings.current.dueLive
                     dep.minsUntil <= 0 -> "due"
-                    dep.live -> "minutes · live"
+                    dep.live -> LocalAppStrings.current.minutesLive
                     else -> "minutes"
                 },
                 color = Muted,
@@ -2464,7 +2464,7 @@ private fun RouteDetailPanel(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(route.longName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    val mode = routeModeLabel(route.routeType)
+                    val mode = LocalAppStrings.current.modeLabel(routeModeLabel(route.routeType))
                     Text(
                         (if (mode != "Bus") "$mode · " else "") +
                             (if (liveCount > 0) "$liveCount vehicle${if (liveCount == 1) "" else "s"} live" else LocalAppStrings.current.noLiveVehicles),
@@ -2552,7 +2552,7 @@ private fun RouteDetailPanel(
                     Text(
                         when {
                             crowding != null && crowding.reports > 0 ->
-                                "Crowding: ${crowding.label} · ${crowding.reports} recent"
+                                LocalAppStrings.current.crowdingLine(crowding.label, crowding.reports)
                             reportSent != null -> LocalAppStrings.current.thanksReporting
                             else -> LocalAppStrings.current.howBusy
                         },
@@ -2791,6 +2791,7 @@ private fun JourneyPanel(
     collapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var selectedJourney by remember(destination.id, initialJourney) { mutableStateOf(initialJourney) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         BottomPanel(maxHeight = 430, collapsed = collapsed, onCollapsedChange = onCollapsedChange) {
@@ -2922,8 +2923,8 @@ private fun JourneyPanel(
                                 platformPrepareTripAlerts()
                                 platformScheduleTripAlert(
                                     reminderDelay,
-                                    "Time to leave for ${destination.name}",
-                                    "Your trip departs at ${detail.startHm}. Open Organic Buses to start GO.",
+                                    strings.timeToLeaveFor(destination.name),
+                                    strings.tripDepartsAt(detail.startHm),
                                 )
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -2932,9 +2933,9 @@ private fun JourneyPanel(
                         Box(Modifier.fillMaxWidth().padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 when {
-                                    reminderScheduled -> "Reminder set · departs ${detail.startHm}"
-                                    reminderDelay <= 5 -> "Remind me now · departs ${detail.startHm}"
-                                    else -> "Remind me 5 min before · departs ${detail.startHm}"
+                                    reminderScheduled -> LocalAppStrings.current.reminderSet(detail.startHm)
+                                    reminderDelay <= 5 -> LocalAppStrings.current.remindNow(detail.startHm)
+                                    else -> LocalAppStrings.current.remindBefore(detail.startHm)
                                 },
                                 color = if (reminderScheduled) Color(0xFF7FE3A5) else Color(0xFFCFE8D9),
                                 fontWeight = FontWeight.Bold,
@@ -2960,7 +2961,7 @@ private fun JourneyPanel(
                     color = Color(0xFF16212B),
                 ) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text("Share trip link", color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(LocalAppStrings.current.shareTripLink, color = Color(0xFF7FD4FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
                 if (detail.legs.any { it.mode != "WALK" }) {
@@ -3141,7 +3142,7 @@ private fun SearchOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (pickingOrigin) LocalAppStrings.current.pickStartStop else "From: ${originName ?: LocalAppStrings.current.nearYou}",
+                        if (pickingOrigin) LocalAppStrings.current.pickStartStop else LocalAppStrings.current.fromLabel(originName ?: LocalAppStrings.current.nearYou),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -3350,7 +3351,7 @@ private fun ModeIcon(routeType: Int, tint: Color, modifier: Modifier = Modifier)
         "Metro" -> Icons.Filled.Subway
         else -> Icons.Filled.DirectionsBus
     }
-    Icon(icon, contentDescription = routeModeLabel(routeType), tint = tint, modifier = modifier)
+    Icon(icon, contentDescription = LocalAppStrings.current.modeLabel(routeModeLabel(routeType)), tint = tint, modifier = modifier)
 }
 
 @Composable
