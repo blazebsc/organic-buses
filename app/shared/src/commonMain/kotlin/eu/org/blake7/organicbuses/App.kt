@@ -706,11 +706,7 @@ fun App(
                     ?: journey.legs.lastOrNull()?.toName?.takeIf { it.isNotBlank() },
                 journey = journey,
             )
-            val title = if (destinationName.isNotBlank()) {
-                "Organic Buses trip to $destinationName"
-            } else {
-                "Organic Buses trip"
-            }
+            val title = strings.tripTitle(destinationName)
             platformShareTrip(title, tripShareSummary(journey, destinationName), url)
         }
 

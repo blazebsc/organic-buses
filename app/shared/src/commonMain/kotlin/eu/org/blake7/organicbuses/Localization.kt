@@ -170,6 +170,11 @@ internal data class AppStrings(
     fun goNowUpper(): String = if (isSpanish) "AHORA" else "NOW"
     fun goStartWord(): String = if (isSpanish) "Inicio" else "Start"
     fun goToPlace(name: String): String = if (isSpanish) "a $name" else "to $name"
+    fun tripTitle(destination: String): String = when {
+        destination.isBlank() -> if (isSpanish) "Viaje en Organic Buses" else "Organic Buses trip"
+        isSpanish -> "Viaje en Organic Buses a $destination"
+        else -> "Organic Buses trip to $destination"
+    }
     fun fromLabel(name: String): String = if (isSpanish) "Desde: $name" else "From: $name"
     fun noRegionsMatch(query: String): String = if (isSpanish) "No hay regiones para \"$query\"" else "No regions match \"$query\""
     fun crowdingLine(label: String, reports: Int): String =

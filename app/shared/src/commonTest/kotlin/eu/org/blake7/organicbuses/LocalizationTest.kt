@@ -33,6 +33,8 @@ class LocalizationTest {
         assertEquals("Autobús", SpanishStrings.modeLabel("Bus"))
         assertEquals("Bus", EnglishStrings.modeLabel("Bus"))
         assertEquals("Recordarme 5 min antes · sale 08:15", SpanishStrings.remindBefore("08:15"))
+        assertEquals("Viaje en Organic Buses a Cairns", SpanishStrings.tripTitle("Cairns"))
+        assertEquals("Organic Buses trip", EnglishStrings.tripTitle(""))
     }
 
     @Test

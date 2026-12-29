@@ -93,7 +93,7 @@ internal fun AlertsOverlay(alerts: List<ServiceAlert>, routes: List<Route>, onCl
                                     )
                                     val effect = alert.effect.replace('_', ' ').lowercase()
                                         .replaceFirstChar { it.uppercase() }
-                                    if (effect.isNotBlank() && effect != "LocalAppStrings.current.unknownEffect") {
+                                    if (effect.isNotBlank() && effect != LocalAppStrings.current.unknownEffect) {
                                         Text(effect, color = AlertAmber, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                     }
                                 }
