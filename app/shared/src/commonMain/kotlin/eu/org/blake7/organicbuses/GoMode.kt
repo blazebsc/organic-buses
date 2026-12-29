@@ -52,7 +52,7 @@ internal fun GoModeOverlay(
     onShare: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
-    val status = remember(session, nowEpoch) { goStatus(session, nowEpoch) }
+    val status = remember(session, nowEpoch) { goStatus(session, nowEpoch, strings) }
     var alertMessage by remember(session) { mutableStateOf<String?>(null) }
     val notified = remember(session) { HashSet<String>() }
     val tripEndEpoch = remember(session, status.windows) {
@@ -79,7 +79,7 @@ internal fun GoModeOverlay(
             s.phase == GoPhase.RIDE && s.secondsUntil in 0..120 &&
                 notified.add("getoff-${s.legIndex}") -> {
                 val stop = s.currentLeg?.toName.orEmpty().ifBlank { destinationName }
-                val msg = "Get ready to get off at $stop"
+                val msg = strings.goGetReadyGetOff(stop)
                 alertMessage = msg
                 platformNotifyTripAlert(strings.goGetOffSoon, msg)
             }
@@ -91,13 +91,13 @@ internal fun GoModeOverlay(
             s.phase == GoPhase.WALK && s.legIndex == s.windows.lastIndex && s.secondsUntil in 0..90 &&
                 notified.add("arrive") -> {
                 val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
-                val msg = "You are arriving at $name"
+                val msg = strings.goArriving(name)
                 alertMessage = msg
                 platformNotifyTripAlert(strings.goAlmostThere, msg)
             }
             s.phase == GoPhase.ARRIVED && notified.add("done") -> {
                 val name = destinationName.ifBlank { s.currentLeg?.toName.orEmpty() }
-                alertMessage = "You have arrived at $name"
+                alertMessage = strings.goArrivedAt(name)
             }
         }
     }
@@ -217,7 +217,7 @@ internal fun GoModeOverlay(
                     Text(status.detail, color = Color(0xFFD7DEE5), fontSize = 14.sp)
                     Spacer(Modifier.size(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GoChip("Arrive ${session.trip.arriveHm.ifBlank { "--:--" }}")
+                        GoChip(strings.arriveAt(session.trip.arriveHm.ifBlank { "--:--" }))
                         Spacer(Modifier.width(6.dp))
                         GoChip("${session.trip.durationMin} min")
                         if (session.trip.live) {

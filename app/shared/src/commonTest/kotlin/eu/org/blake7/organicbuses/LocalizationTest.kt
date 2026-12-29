@@ -24,6 +24,9 @@ class LocalizationTest {
         assertEquals("Tomar 107 hacia Terrace End", SpanishStrings.boardToward("107", "Terrace End"))
         assertEquals("Caminar 5 min", SpanishStrings.walkMinutes(5))
         assertEquals("Bajarse en Main St", SpanishStrings.getOffAt("Main St"))
+        assertEquals("Salir en 5 min", SpanishStrings.goLeaveIn(5))
+        assertEquals("Viaja en 107", SpanishStrings.goRide("107"))
+        assertEquals("Ride 107", EnglishStrings.goRide("107"))
     }
 
     @Test

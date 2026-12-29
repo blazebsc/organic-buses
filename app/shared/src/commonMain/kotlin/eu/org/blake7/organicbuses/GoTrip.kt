@@ -93,24 +93,24 @@ internal fun goWindows(journey: UiJourney, nowSecs: Int): List<GoWindow> {
     return out
 }
 
-internal fun goStatus(journey: UiJourney, nowSecs: Int): GoStatus =
-    statusForWindows(goWindows(journey, nowSecs), nowSecs)
+internal fun goStatus(journey: UiJourney, nowSecs: Int, strings: AppStrings = EnglishStrings): GoStatus =
+    statusForWindows(goWindows(journey, nowSecs), nowSecs, strings)
 
 /** Live status for an active GO session; [nowEpoch] can cross midnight safely. */
-internal fun goStatus(session: GoSession, nowEpoch: Long): GoStatus {
+internal fun goStatus(session: GoSession, nowEpoch: Long, strings: AppStrings = EnglishStrings): GoStatus {
     val anchorSecs = (session.startedAtEpoch - session.dayBaseEpoch).toInt()
     val nowSecs = (nowEpoch - session.dayBaseEpoch).toInt()
-    return statusForWindows(goWindows(session.trip, anchorSecs), nowSecs)
+    return statusForWindows(goWindows(session.trip, anchorSecs), nowSecs, strings)
 }
 
-private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int): GoStatus {
+private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int, strings: AppStrings): GoStatus {
     if (windows.isEmpty()) {
         return GoStatus(
             phase = GoPhase.ARRIVED,
             legIndex = 0,
             legsDone = 0,
-            title = "No trip steps",
-            detail = "Choose a trip with directions",
+            title = strings.goNoStepsTitle(),
+            detail = strings.goNoStepsDetail(),
             secondsUntil = 0,
             minutesUntil = 0,
             windows = windows,
@@ -125,8 +125,8 @@ private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int): GoStatus {
             phase = GoPhase.ARRIVED,
             legIndex = windows.lastIndex,
             legsDone = windows.size,
-            title = "Arrived",
-            detail = "You have reached ${last.leg.toName.ifBlank { "your destination" }}",
+            title = strings.goArrivedTitle(),
+            detail = strings.goReached(last.leg.toName.ifBlank { strings.goYourDestination() }),
             secondsUntil = 0,
             minutesUntil = 0,
             windows = windows,
@@ -142,28 +142,28 @@ private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int): GoStatus {
         val mins = ceil(secs / 60.0).toInt().coerceAtLeast(0)
         val first = idx == 0
         val title = when {
-            secs <= 30 -> if (first) "Leave now" else "Board now"
-            secs >= 3600 && leg.startHm.isNotBlank() -> if (first) "Leave at ${leg.startHm}" else "Board at ${leg.startHm}"
-            first -> "Leave in $mins min"
-            else -> "Wait $mins min"
+            secs <= 30 -> if (first) strings.goLeaveNow() else strings.goBoardNow()
+            secs >= 3600 && leg.startHm.isNotBlank() -> if (first) strings.goLeaveAt(leg.startHm) else strings.goBoardAt(leg.startHm)
+            first -> strings.goLeaveIn(mins)
+            else -> strings.goWait(mins)
         }
         val detail = when {
-            isWalk -> "Walk ${leg.durationMin} min to ${leg.toName.ifBlank { "stop" }}"
-            first -> "Board ${leg.routeShortName.ifBlank { "bus" }} at ${leg.fromName.ifBlank { "your stop" }}"
-            else -> "Then board ${leg.routeShortName.ifBlank { "bus" }} at ${leg.fromName.ifBlank { "the stop" }}"
+            isWalk -> strings.goWalkToMin(leg.durationMin, leg.toName.ifBlank { strings.goStopWord() })
+            first -> strings.goBoardRouteAt(leg.routeShortName.ifBlank { strings.goBusWord() }, leg.fromName.ifBlank { strings.goYourStop() })
+            else -> strings.goThenBoard(leg.routeShortName.ifBlank { strings.goBusWord() }, leg.fromName.ifBlank { strings.goTheStop() })
         }
         return GoStatus(GoPhase.WAIT, idx, done, title, detail, secs, mins, windows, w)
     }
     if (isWalk) {
         val secs = w.endSecs - nowSecs
         val mins = ceil(secs / 60.0).toInt().coerceAtLeast(0)
-        val title = if (leg.toName.isBlank()) "Walk" else "Walk to ${leg.toName}"
+        val title = if (leg.toName.isBlank()) strings.goWalkTitle() else strings.goWalkTo(leg.toName)
         return GoStatus(
             phase = GoPhase.WALK,
             legIndex = idx,
             legsDone = done,
             title = title,
-            detail = "${leg.durationMin} min walk · arrive ${leg.endHm.ifBlank { "shortly" }}",
+            detail = strings.goWalkDetail(leg.durationMin, leg.endHm.ifBlank { strings.goShortly() }),
             secondsUntil = secs,
             minutesUntil = mins,
             windows = windows,
@@ -176,8 +176,8 @@ private fun statusForWindows(windows: List<GoWindow>, nowSecs: Int): GoStatus {
         phase = GoPhase.RIDE,
         legIndex = idx,
         legsDone = done,
-        title = "Ride ${leg.routeShortName.ifBlank { "bus" }}",
-        detail = if (leg.toName.isBlank()) "Stay on until your stop" else "Get off at ${leg.toName}",
+        title = strings.goRide(leg.routeShortName.ifBlank { strings.goBusWord() }),
+        detail = if (leg.toName.isBlank()) strings.goStayOn() else strings.goGetOffAt(leg.toName),
         secondsUntil = secs,
         minutesUntil = mins,
         windows = windows,

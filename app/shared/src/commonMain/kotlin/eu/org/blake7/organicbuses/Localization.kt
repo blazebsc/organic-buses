@@ -110,6 +110,40 @@ internal data class AppStrings(
         if (isSpanish) "Sube en $from · baja en $to" else "Board at $from · get off at $to"
     fun near(place: String): String = if (isSpanish) "Cerca de $place" else "Near $place"
     fun toward(headsign: String): String = if (isSpanish) "hacia $headsign" else "toward $headsign"
+    fun goNoStepsTitle(): String = if (isSpanish) "Sin pasos de viaje" else "No trip steps"
+    fun goNoStepsDetail(): String = if (isSpanish) "Elige un viaje con indicaciones" else "Choose a trip with directions"
+    fun goArrivedTitle(): String = if (isSpanish) "Llegaste" else "Arrived"
+    fun goReached(name: String): String = if (isSpanish) "Has llegado a $name" else "You have reached $name"
+    fun goYourDestination(): String = if (isSpanish) "tu destino" else "your destination"
+    fun goLeaveNow(): String = if (isSpanish) "Salir ahora" else "Leave now"
+    fun goBoardNow(): String = if (isSpanish) "Sube ahora" else "Board now"
+    fun goLeaveAt(hm: String): String = if (isSpanish) "Salir a las $hm" else "Leave at $hm"
+    fun goBoardAt(hm: String): String = if (isSpanish) "Sube a las $hm" else "Board at $hm"
+    fun goLeaveIn(mins: Int): String = if (isSpanish) "Salir en $mins min" else "Leave in $mins min"
+    fun goWait(mins: Int): String = if (isSpanish) "Espera $mins min" else "Wait $mins min"
+    fun goWalkToMin(dur: Int, to: String): String =
+        if (isSpanish) "Camina $dur min hasta $to" else "Walk $dur min to $to"
+    fun goBoardRouteAt(route: String, stop: String): String =
+        if (isSpanish) "Toma $route en $stop" else "Board $route at $stop"
+    fun goThenBoard(route: String, stop: String): String =
+        if (isSpanish) "Luego toma $route en $stop" else "Then board $route at $stop"
+    fun goStopWord(): String = if (isSpanish) "parada" else "stop"
+    fun goYourStop(): String = if (isSpanish) "tu parada" else "your stop"
+    fun goTheStop(): String = if (isSpanish) "la parada" else "the stop"
+    fun goBusWord(): String = if (isSpanish) "autobús" else "bus"
+    fun goWalkTitle(): String = if (isSpanish) "Caminar" else "Walk"
+    fun goWalkTo(name: String): String = if (isSpanish) "Caminar hasta $name" else "Walk to $name"
+    fun goWalkDetail(dur: Int, arrive: String): String =
+        if (isSpanish) "Caminar $dur min · llega $arrive" else "$dur min walk · arrive $arrive"
+    fun goShortly(): String = if (isSpanish) "pronto" else "shortly"
+    fun goRide(route: String): String = if (isSpanish) "Viaja en $route" else "Ride $route"
+    fun goStayOn(): String = if (isSpanish) "Quédate hasta tu parada" else "Stay on until your stop"
+    fun goGetOffAt(to: String): String = if (isSpanish) "Bájate en $to" else "Get off at $to"
+    fun goGetReadyGetOff(stop: String): String =
+        if (isSpanish) "Prepárate para bajarte en $stop" else "Get ready to get off at $stop"
+    fun goArriving(name: String): String = if (isSpanish) "Estás llegando a $name" else "You are arriving at $name"
+    fun goArrivedAt(name: String): String = if (isSpanish) "Has llegado a $name" else "You have arrived at $name"
+    fun arriveAt(hm: String): String = if (isSpanish) "Llegar $hm" else "Arrive $hm"
 }
 
 internal val EnglishStrings = AppStrings(
